@@ -1,0 +1,23 @@
+# Entorno de Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Compilacion con PyInstaller (el .exe se publicara en Releases, no en el repo)
+build/
+dist/
+
+# Datos de cada jugador: se crean junto a main.py o al .exe
+historial_partidas.json
+historial_partidas.json.bak
+ajustes.json
+*.tmp
+
+# Registro de la aplicacion
+*.log
+
+# Notas locales para Claude Code
+CLAUDE.md
+revisor.md
+.claude/

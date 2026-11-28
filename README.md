@@ -1,0 +1,204 @@
+# La Tecla Justa
+
+**Juego de mecanografía para Windows.** Practica velocidad y precisión escribiendo frases en
+español. Aquí solo escribe la tecla justa: si te equivocas, el fallo se apunta, el carácter
+destella en rojo y el cursor no avanza hasta que aciertes. No hay retroceso, así que un error
+cometido ya no se puede borrar y la precisión mide lo que de verdad has tecleado.
+
+- Sin instalador ni dependencias: solo Python y su librería estándar.
+- Frases con tildes o sin ellas, en tres niveles.
+- Gráfica de progreso, objetivo personal y teclas que más fallas.
+- No se conecta a internet.
+
+## Descarga
+
+Todavía no hay una versión publicada con el `.exe`. De momento se ejecuta desde el código: mira
+[Ejecutarlo desde el código](#ejecutarlo-desde-el-código).
+
+## Características
+
+### Jugar
+
+- **Modo frases**: escribe 1, 3, 5 o 10 frases seguidas. La partida termina al completar la
+  última.
+- **Modo contrarreloj**: frases encadenadas durante 30, 60 o 120 segundos. El tiempo arranca con
+  la primera pulsación.
+- **Tres niveles**: *Fácil*, *Normal* y *Difícil*, con cien frases cada uno. El difícil incluye
+  cifras, símbolos, rutas y direcciones de correo.
+- **Con tildes o sin ellas**: la casilla *Escribir con tildes* elige entre las mismas frases con
+  acentos o sin ellos. Va desmarcada de serie, porque las tildes obligan a usar teclas muertas y
+  bajan la precisión. La ñ se conserva siempre: es una letra con tecla propia, no una tilde.
+- **Se escribe sobre la propia frase**, sin caja aparte: en verde hasta donde has llegado, con
+  cursor en el carácter pendiente y un destello rojo en el que has fallado.
+- **Frases sin repetir**: salen como las cartas de una baraja. Ninguna se repite hasta que han
+  salido las cien de su nivel y variante, y entonces empieza otra vuelta. Se recuerda entre
+  partidas.
+- **Solo frases pendientes**: con esta casilla marcada, cada frase que escribes sin ningún error
+  queda completada y deja de salir; las falladas o saltadas siguen saliendo. Al completar las cien
+  de un bloque, avisa y el bloque vuelve a empezar.
+- **Sin trampas**: no se puede pegar texto ni seleccionar la frase.
+
+### Ver cómo vas
+
+- **Métricas en vivo**: pulsaciones por minuto (ppm), precisión, errores y pulsaciones totales.
+- **Resumen al terminar**: avisa si la partida es un récord en su modo, nivel y variante de
+  tildes, dice si has cumplido tu objetivo (o qué te ha faltado) y lista las tres teclas que más
+  has fallado.
+- **Historial**: guarda las últimas doscientas partidas con su fecha, modo, nivel, ppm,
+  precisión, errores, frases y duración. La tabla muestra las veinte últimas.
+- **Ventana de progresión**: grafica el ritmo y la precisión partida a partida, cada uno con su
+  escala, con la media de las cinco últimas, la tendencia y un desglose de medias y mejores
+  marcas por modo y nivel. Se puede filtrar por modo y por nivel, porque el ritmo en *Fácil* sin
+  tildes y en *Difícil* con ellas no son comparables.
+- **Objetivo**: fija un ritmo y una precisión a alcanzar. Se pinta como una línea en la gráfica y
+  se cuenta cuántas de tus diez últimas partidas llegan a las dos cifras a la vez.
+- **Teclas flojas**: las teclas con más tasa de fallo de tus partidas. Mayúsculas y minúsculas
+  cuentan como la misma tecla; las vocales con tilde van aparte, porque en ellas el fallo suele
+  estar en la tecla muerta.
+- **Frases completadas**: cuántas llevas de cada nivel y variante con la casilla *Solo frases
+  pendientes*.
+
+### Ayuda a mano
+
+- Al pulsar la versión, arriba a la derecha, se abre este README dentro del juego.
+
+## Requisitos
+
+- Windows 10 u 11.
+- Una pantalla de **1600 x 900** o mayor: la ventana se abre a 1460 x 820 y no se puede encoger
+  por debajo de 1300 x 740 (ver [Limitaciones conocidas](#limitaciones-conocidas)).
+- Teclado en **español**, para la ñ y las tildes.
+- Para ejecutarlo desde el código: **Python 3.13** (con Tkinter, que viene en el instalador de
+  python.org).
+
+## Uso
+
+1. Elige el **modo**, el **nivel** y, según el modo, el número de frases o la duración.
+2. Marca **Escribir con tildes** si quieres las frases con acentos, y **Solo frases pendientes**
+   si solo quieres las que aún no has escrito sin errores.
+3. Pulsa **Iniciar partida** (o F5). Tras una cuenta atrás de tres segundos, empieza.
+4. Escribe la frase. Solo la tecla correcta avanza.
+5. Si una frase se te atraganta, pulsa Tab para saltarla. No cuenta como completada.
+6. Pulsa **Finalizar** (o Esc) para terminar antes de tiempo.
+7. Mira el resultado en las tarjetas de métricas y en la tabla del historial, y pulsa **Ver
+   progresión** para ver la evolución de todas tus partidas.
+
+### Atajos de teclado
+
+| Tecla | Qué hace |
+|---|---|
+| F5 | Iniciar partida |
+| Esc | Terminar la partida en curso |
+| Tab | Saltar la frase actual |
+
+### El historial
+
+- **Limpiar tabla** solo despeja lo que se ve; el mismo botón lo vuelve a mostrar, y las
+  partidas vuelven también al terminar la siguiente o al reabrir el juego. Las partidas siguen
+  guardadas.
+- **Borrar partida** sí quita del historial la fila marcada, después de pedir confirmación.
+- Para empezar de cero, borra a mano `historial_partidas.json` (ver
+  [Privacidad y datos](#privacidad-y-datos)).
+
+## Privacidad y datos
+
+La Tecla Justa no se conecta a internet. Todo lo que guarda va en la misma carpeta que el
+programa (junto a `main.py` o al `.exe`):
+
+- `historial_partidas.json`: tus últimas doscientas partidas, con el recuento de pulsaciones y
+  fallos por tecla. Se guarda de forma segura: si se corta la luz a mitad de escritura, el
+  historial anterior queda intacto. Si el fichero llega estropeado, se aparta como
+  `historial_partidas.json.bak` y el juego avisa al abrir, en vez de sobrescribirlo.
+- `ajustes.json`: tu objetivo, las frases que ya han salido y las que has completado. Si lo
+  borras, se pierde el objetivo y las frases vuelven a empezar, nada más.
+- `info.log`: registro de actividad (aperturas, cierres, partidas y errores), para averiguar
+  qué ha pasado si algo falla.
+
+## Limitaciones conocidas
+
+- **La ventana es grande**: no se puede encoger por debajo de 1300 x 740, así que en una
+  pantalla de 1366 x 768 (habitual en portátiles) no cabe entera.
+- **Pensado para teclado español.** Con otra distribución puede que no haya forma de escribir la
+  ñ o algún símbolo: como no hay retroceso, la frase se queda parada en ese carácter hasta que la
+  saltes con Tab.
+- **Los datos van junto al programa**, así que tiene que estar en una carpeta donde se pueda
+  escribir (no en *Archivos de programa*).
+- `info.log` crece con cada partida y no se recorta solo; se puede borrar sin problema.
+- La interfaz está solo en español.
+- Solo se ha probado en Windows 11.
+
+## Ejecutarlo desde el código
+
+```powershell
+git clone https://github.com/spaizor/la-tecla-justa.git
+cd la-tecla-justa
+py -3.13 -m venv .venv
+.venv\Scripts\python main.py
+```
+
+El juego no necesita instalar nada más. Las dependencias de `requirements.txt` solo hacen falta
+para las pruebas y para compilar el `.exe`:
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pytest tests/
+```
+
+Las pruebas se lanzan con `python -m pytest` a propósito: es lo que pone la carpeta del proyecto
+en la ruta de importación.
+
+### Compilar el .exe
+
+```powershell
+.venv\Scripts\pyinstaller build.spec
+```
+
+Deja la carpeta `dist\La Tecla Justa`, con `La Tecla Justa.exe` dentro, que funciona sin tener
+Python instalado. Como el `.exe` no está firmado, la primera vez Windows puede enseñar el aviso
+azul de SmartScreen: pulsa *Más información* → *Ejecutar de todas formas*.
+
+## Cómo funciona por dentro
+
+Es una ventana de Tkinter, sin librerías externas: la gráfica de progresión está dibujada a mano
+en un `Canvas`. Toda una partida cabe en dos contadores, pulsaciones y errores, porque lo
+escrito es siempre un trozo correcto de la frase: la precisión es su cociente y las ppm salen
+de las pulsaciones correctas, con la convención estándar de 5 pulsaciones por palabra.
+
+| Fichero | Qué hace |
+|---|---|
+| `main.py` | Arranque: abre la ventana y apunta la apertura y el cierre en el log |
+| `core/frases.py` | Las frases del juego: con y sin tildes, en tres niveles |
+| `core/metricas.py` | Recuento de pulsaciones y errores, precisión y ppm |
+| `core/historial.py` | Lectura y escritura del historial de partidas |
+| `core/estadisticas.py` | Medias, series, tendencia, récord, objetivo y teclas flojas |
+| `core/ajustes.py` | Lectura y escritura de `ajustes.json` |
+| `core/sorteo.py` | Sorteo de frases sin repetir hasta acabar la vuelta |
+| `core/ficheros.py` | Guardado seguro de los JSON |
+| `ui/app.py` | Ventana principal, modos de juego y mecánica de tecleo |
+| `ui/progreso.py` | Ventana de progresión: gráfica y desglose |
+| `ui/theme.py` | Colores, tipografías y estilos |
+| `utils/` | Rutas (válidas también dentro del `.exe`), log, versión y lectura de este README |
+| `tests/` | Pruebas automáticas de todo `core/` |
+| `build.spec` | Receta de PyInstaller para compilar el `.exe` |
+
+## Historial de versiones
+
+- **0.5** (28-11-2026): primera version publica, con todo lo de las versiones previas. El juego pasa a llamarse La Tecla Justa.
+
+### Antes de publicarse
+
+Desarrollo privado previo al repositorio publico.
+
+- **Previa** (22-11-2026): casilla Solo frases pendientes: las frases escritas sin ningun error dejan de salir. Panel Frases completadas en la ventana de progresion.
+- **Previa** (04-10-2026): recuento de fallos por tecla, tabla de teclas flojas y las tres teclas mas falladas al terminar. Objetivo de ritmo y precision y aviso de record. Las frases dejan de repetirse hasta acabar la vuelta.
+- **Previa** (05-09-2026): el historial se guarda de forma segura y, si llega estropeado, se aparta y se avisa. La duracion del contrarreloj ya no se puede cambiar a mitad de partida. La grafica pinta ritmo y precision a la vez. Se escribe sobre la propia frase, sin caja aparte.
+- **Previa** (29-08-2026): ventana de progresion con grafica, media movil, tendencia y desglose por modo y nivel. El historial guarda doscientas partidas. Limpiar tabla deja de borrar el fichero.
+- **Previa** (26-08-2026): nivel y duracion en la tabla del historial, boton Borrar partida y cien frases por nivel.
+- **Previa** (17-08-2026): cuenta atras grande y en color, crono que avisa en los ultimos segundos del contrarreloj y columna de frases completadas.
+- **Previa** (15-08-2026): registro de actividad en info.log.
+- **Previa** (14-08-2026): primera version: modo frases y contrarreloj, tres niveles, frases con y sin tildes, la tecla equivocada no escribe, pegado bloqueado e historial local.
+
+## Licencia
+
+[MIT](LICENSE): puedes usarlo, copiarlo, cambiarlo y repartirlo libremente, manteniendo el aviso
+de la licencia.
