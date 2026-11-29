@@ -37,6 +37,10 @@ Todavía no hay una versión publicada con el `.exe`. De momento se ejecuta desd
   queda completada y deja de salir; las falladas o saltadas siguen saliendo. Al completar las
   trescientas de un bloque, avisa y el bloque vuelve a empezar.
 - **Sin trampas**: no se puede pegar texto ni seleccionar la frase.
+- **Avisos mientras juegas**: si *Bloq Mayús* está activado o si las teclas no están llegando al
+  juego, lo dice debajo de la frase.
+- **Recuerda lo elegido**: modo, nivel, número de frases, duración y las dos casillas se conservan
+  de una apertura a otra.
 
 ### Ver cómo vas
 
@@ -47,13 +51,13 @@ Todavía no hay una versión publicada con el `.exe`. De momento se ejecuta desd
 - **Historial**: guarda las últimas doscientas partidas con su fecha, modo, nivel, ppm,
   precisión, errores, frases y duración. La tabla muestra las veinte últimas. Tu mejor partida
   de cada modo, nivel y variante de tildes se conserva aunque sea más antigua.
-- **Partidas incompletas**: las que cortas con *Finalizar* o Esc, o aquellas en las que saltas
+- **Partidas incompletas**: las que cortas con *Finalizar*, con Esc o cerrando la ventana, o aquellas en las que saltas
   todas las frases, se guardan marcadas con un asterisco y no cuentan para récords, medias ni
   objetivo.
 - **Ventana de progresión**: grafica el ritmo y la precisión partida a partida, cada uno con su
   escala, con la media de las cinco últimas, la tendencia y un desglose de medias y mejores
-  marcas por modo y nivel. Se puede filtrar por modo y por nivel, porque el ritmo en *Fácil* sin
-  tildes y en *Difícil* con ellas no son comparables.
+  marcas por modo, nivel y tildes. Se puede filtrar por las tres cosas, porque el ritmo en *Fácil*
+  sin tildes y en *Difícil* con ellas no son comparables.
 - **Objetivo**: fija un ritmo y una precisión a alcanzar. Se pinta como una línea en la gráfica y
   se cuenta cuántas de tus diez últimas partidas llegan a las dos cifras a la vez.
 - **Teclas flojas**: las teclas con más tasa de fallo de tus partidas. Mayúsculas y minúsculas
@@ -93,7 +97,7 @@ Todavía no hay una versión publicada con el `.exe`. De momento se ejecuta desd
 | Tecla | Qué hace |
 |---|---|
 | F5 | Iniciar partida |
-| Esc | Terminar la partida en curso |
+| Esc | Terminar la partida en curso, o cerrar la ventana de progresión o la del README |
 | Tab | Saltar la frase actual |
 
 ### El historial
@@ -113,9 +117,11 @@ programa (junto a `main.py` o al `.exe`):
 - `historial_partidas.json`: tus últimas doscientas partidas, con el recuento de pulsaciones y
   fallos por tecla. Se guarda de forma segura: si se corta la luz a mitad de escritura, el
   historial anterior queda intacto. Si el fichero llega estropeado, se aparta como
-  `historial_partidas.json.bak` y el juego avisa al abrir, en vez de sobrescribirlo.
-- `ajustes.json`: tu objetivo, las frases que ya han salido y las que has completado. Si lo
-  borras, se pierde el objetivo y las frases vuelven a empezar, nada más.
+  `historial_partidas.json.bak` (con un número si ya había otro) y el juego avisa al abrir, en vez
+  de sobrescribirlo.
+- `ajustes.json`: tu objetivo, lo último que elegiste, las frases que ya han salido y las que has
+  completado. Si lo borras, se pierden el objetivo y lo elegido y las frases vuelven a empezar, nada
+  más.
 - `info.log`: registro de actividad (aperturas, cierres, partidas y errores), para averiguar
   qué ha pasado si algo falla.
 
@@ -129,6 +135,7 @@ programa (junto a `main.py` o al `.exe`):
 - **Los datos van junto al programa**, así que tiene que estar en una carpeta donde se pueda
   escribir (no en *Archivos de programa*). Si no se puede, el juego avisa al abrir y funciona sin
   guardar nada.
+- **Una sola ventana por carpeta**: abrir el juego otra vez trae al frente el que ya está abierto.
 - `info.log` crece con cada partida y no se recorta solo; se puede borrar sin problema.
 - La interfaz está solo en español.
 - Solo se ha probado en Windows 11.
@@ -184,12 +191,13 @@ de las pulsaciones correctas, con la convención estándar de 5 pulsaciones por 
 | `ui/progreso.py` | Ventana de progresión: gráfica y desglose |
 | `ui/theme.py` | Colores, tipografías y estilos |
 | `ui/ventana.py` | Escalado de Windows y tamaño de las ventanas |
-| `utils/` | Rutas (válidas también dentro del `.exe`), log, versión y lectura de este README |
-| `tests/` | Pruebas automáticas de todo `core/` y de las cuentas de `ui/ventana.py` |
+| `utils/` | Rutas (válidas también dentro del `.exe`), log, versión, consultas a Windows y lectura de este README |
+| `tests/` | Pruebas automáticas de todo `core/`, de las cuentas de `ui/ventana.py` y de parte de `utils/` |
 | `build.spec` | Receta de PyInstaller para compilar el `.exe` |
 
 ## Historial de versiones
 
+- **0.8** (29-11-2026): se recuerdan modo, nivel, frases, duracion y casillas entre aperturas. Filtro de tildes en la progresion, con el desglose separado. Avisos de Bloq Mayus y de que las teclas no llegan al juego. Solo se puede abrir una ventana por carpeta. Cerrar a mitad de partida la guarda como incompleta. Una tecla muerta con una letra que no la admite cuenta como fallo. Escape cierra las ventanas emergentes y el .exe ocupa menos.
 - **0.7** (29-11-2026): las ventanas caben en pantallas de 1280x720 y, en las mas pequenas, se reduce todo para que quepa. Compatible con el escalado de Windows, para que el texto no se vea borroso. La ventana principal se compacta si es baja. Tildes en toda la interfaz.
 - **0.6** (29-11-2026): trescientas frases por nivel y fuera los caracteres que no tienen tecla propia. Las partidas cortadas o con todas las frases saltadas se guardan marcadas y no cuentan para records, medias ni objetivo. Los records ya no se pierden al pasar de doscientas partidas. Un historial o unos ajustes estropeados, o una carpeta sin permiso de escritura, ya no impiden abrir el juego. Icono en las ventanas.
 - **0.5** (28-11-2026): primera version publica, con todo lo de las versiones previas. El juego pasa a llamarse La Tecla Justa.

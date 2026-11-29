@@ -2,9 +2,11 @@
 
 import ctypes
 
-from ui.app import TypingGameApp
+from ui.app import APP_TITLE, WINDOW_TITLE, TypingGameApp
 from ui.ventana import enable_dpi_awareness
 from utils.logger_config import log_event, log_exception
+from utils.paths import APP_DIR
+from utils.windows import claim_instance, show_message, show_open_window
 
 
 def set_taskbar_identity() -> None:
@@ -17,6 +19,14 @@ def set_taskbar_identity() -> None:
 
 def main() -> None:
     """Abre la ventana del juego dejando constancia en `info.log`."""
+    # Dos copias a la vez se pisan el historial: cada una guarda entero el que
+    # tiene en memoria. La segunda solo trae al frente la primera.
+    if not claim_instance(APP_DIR):
+        log_event("PROGRAMA_YA_ABIERTO")
+        if not show_open_window(WINDOW_TITLE):
+            show_message(APP_TITLE, "El juego ya está abierto.")
+        return
+
     log_event("PROGRAMA_ABIERTO")
     set_taskbar_identity()
     # Antes de crear la ventana: despues, Windows ya ha decidido estirarla.

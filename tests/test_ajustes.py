@@ -9,7 +9,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.ajustes import Goal, goal_from_settings, read_settings, save_settings, valid_goal, with_goal
+from core.ajustes import (
+    Goal,
+    Preferences,
+    goal_from_settings,
+    preferences_from_settings,
+    read_settings,
+    save_settings,
+    valid_goal,
+    with_goal,
+    with_preferences,
+)
 
 
 class TestFicheroDeAjustes(unittest.TestCase):
@@ -68,6 +78,44 @@ class TestObjetivoValido(unittest.TestCase):
 
     def test_los_enteros_tambien_valen(self):
         self.assertEqual(goal_from_settings({"objetivo": {"ppm": 60, "precision": 97}}), Goal(60.0, 97.0))
+
+
+class TestPreferencias(unittest.TestCase):
+    ELEGIDO = Preferences("Contrarreloj", "Dificil", "10", "120", True, True)
+
+    def test_lo_guardado_se_vuelve_a_leer_igual(self):
+        settings = json.loads(json.dumps(with_preferences({}, self.ELEGIDO)))
+        self.assertEqual(preferences_from_settings(settings), self.ELEGIDO)
+
+    def test_sin_preferencias_valen_las_de_serie(self):
+        for raw in ({}, {"preferencias": None}, {"preferencias": [1]}, {"preferencias": {}}):
+            with self.subTest(raw=raw):
+                self.assertEqual(preferences_from_settings(raw), Preferences())
+
+    def test_un_valor_que_no_existe_no_arrastra_a_los_demas(self):
+        guardado = with_preferences({}, self.ELEGIDO)["preferencias"]
+        de_serie = with_preferences({}, Preferences())["preferencias"]
+        malos = {
+            "modo": "Infinito",
+            "nivel": "Difícil",
+            "frases": 4,
+            "duracion": [60],
+            "tildes": "si",
+            "pendientes": 1,
+        }
+        for clave, malo in malos.items():
+            with self.subTest(clave=clave):
+                leido = preferences_from_settings({"preferencias": {**guardado, clave: malo}})
+                self.assertEqual(
+                    with_preferences({}, leido)["preferencias"],
+                    {**guardado, clave: de_serie[clave]},
+                )
+
+    def test_guardarlas_respeta_los_demas_ajustes(self):
+        settings = with_preferences(with_goal({"otro": 1}, Goal(60.0, 97.0)), self.ELEGIDO)
+        self.assertEqual(settings["otro"], 1)
+        self.assertEqual(goal_from_settings(settings), Goal(60.0, 97.0))
+        self.assertEqual(preferences_from_settings(with_goal(settings, None)), self.ELEGIDO)
 
 
 if __name__ == "__main__":

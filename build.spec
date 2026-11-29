@@ -86,10 +86,17 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    # OpenSSL: el juego no se conecta a nada, y son 5 MB. `random` y `hashlib`
+    # funcionan sin el con lo que ya trae Python.
+    excludes=["_hashlib", "_ssl"],
     noarchive=False,
     optimize=0,
 )
+
+# Las zonas horarias y los nombres de los meses de Tcl son unos 700 ficheros que
+# solo usa su orden `clock`, y las fechas del juego las pone Python.
+unused_tcl = ("_tcl_data/tzdata/", "_tcl_data/msgs/")
+a.datas = [item for item in a.datas if not item[0].replace("\\", "/").startswith(unused_tcl)]
 
 pyz = PYZ(a.pure)
 

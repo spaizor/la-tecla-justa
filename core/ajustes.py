@@ -1,7 +1,7 @@
-"""Ajustes del jugador en `ajustes.json`: el objetivo y las frases ya salidas.
+"""Ajustes del jugador en `ajustes.json`: objetivo, preferencias y frases salidas.
 
-Las frases vistas son cosa de `core/sorteo.py`; aqui solo vive el objetivo y
-la lectura y escritura del fichero.
+Las frases vistas son cosa de `core/sorteo.py`; aqui viven el objetivo, las
+preferencias y la lectura y escritura del fichero.
 
 Es el unico fichero de ajustes del juego y lo escribe el programa, no la mano,
 asi que la lectura es defensiva sin mas: un fichero que falta o no se entiende
@@ -10,7 +10,8 @@ ilegible, a diferencia del historial: lo unico que se pierde es un par de
 numeros que se vuelven a escribir en un momento y alguna frase repetida.
 
 El fichero es un diccionario para que cada ajuste toque solo su clave y deje el
-resto: `with_goal` y `with_seen` hacen eso, y quien escribe relee antes.
+resto: `with_goal`, `with_preferences` y `with_seen` hacen eso, y quien escribe
+relee antes.
 """
 
 from __future__ import annotations
@@ -20,7 +21,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from core.ficheros import write_json_atomic
+from core.frases import PHRASE_LEVELS
 
+# Lo que se puede elegir en la ventana principal. Vive aqui y no en la interfaz
+# porque es tambien con lo que se comprueba lo guardado.
+MODES = ("Frases", "Contrarreloj")
+PHRASE_COUNTS = ("1", "3", "5", "10")
+DURATIONS = ("30", "60", "120")
+
+PREFERENCES_KEY = "preferencias"
 GOAL_KEY = "objetivo"
 # Limites de lo que se acepta como objetivo. Por arriba, nadie teclea a 300 ppm
 # y un 0 o un negativo serian un objetivo cumplido siempre.
@@ -80,4 +89,54 @@ def with_goal(settings: dict, goal: Goal | None) -> dict:
         result.pop(GOAL_KEY, None)
     else:
         result[GOAL_KEY] = {"ppm": goal.ppm, "precision": goal.accuracy}
+    return result
+
+
+@dataclass(frozen=True)
+class Preferences:
+    """Lo elegido en la ventana principal. Sin valores, lo que trae de serie.
+
+    El nivel es la clave (`Facil`), no el nombre con tilde que se ensena.
+    """
+
+    mode: str = MODES[0]
+    level: str = "Normal"
+    phrase_count: str = "3"
+    duration: str = "60"
+    accents: bool = False
+    pending: bool = False
+
+
+def preferences_from_settings(settings: dict) -> Preferences:
+    """Preferencias guardadas. Cada valor que no exista se queda en el de serie."""
+    default = Preferences()
+    raw = settings.get(PREFERENCES_KEY)
+    if not isinstance(raw, dict):
+        return default
+
+    def choice(key: str, options: tuple[str, ...], fallback: str) -> str:
+        value = str(raw.get(key))
+        return value if value in options else fallback
+
+    return Preferences(
+        mode=choice("modo", MODES, default.mode),
+        level=choice("nivel", PHRASE_LEVELS, default.level),
+        phrase_count=choice("frases", PHRASE_COUNTS, default.phrase_count),
+        duration=choice("duracion", DURATIONS, default.duration),
+        accents=raw.get("tildes") is True,
+        pending=raw.get("pendientes") is True,
+    )
+
+
+def with_preferences(settings: dict, preferences: Preferences) -> dict:
+    """Copia de los ajustes con las preferencias puestas. Deja el resto igual."""
+    result = dict(settings)
+    result[PREFERENCES_KEY] = {
+        "modo": preferences.mode,
+        "nivel": preferences.level,
+        "frases": int(preferences.phrase_count),
+        "duracion": int(preferences.duration),
+        "tildes": preferences.accents,
+        "pendientes": preferences.pending,
+    }
     return result

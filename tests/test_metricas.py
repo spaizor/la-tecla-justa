@@ -98,9 +98,16 @@ class TeclasQueCuentanTests(unittest.TestCase):
             with self.subTest(caracter=repr(caracter)):
                 self.assertFalse(is_typing_char(caracter))
 
-    def test_una_cadena_de_varios_caracteres_no_cuenta(self):
-        """Un evento sin caracter unico no es una pulsacion."""
-        self.assertFalse(is_typing_char("ab"))
+    def test_una_tecla_muerta_que_no_encaja_cuenta_como_un_fallo(self):
+        """`´` y `x` llegan juntos en un evento: es un error, y solo uno."""
+        self.assertTrue(is_typing_char("´x"))
+        self.assertFalse(is_typing_char("´\b"))
+        tally = SessionTally()
+        for caracter in ("x", "´"):
+            with self.subTest(pendiente=caracter):
+                self.assertFalse(tally.register(caracter, 0, "´x"))
+        self.assertEqual((tally.keystrokes, tally.errors), (1, 1))
+        self.assertTrue(tally.register("x", 0, "x"))
 
 
 class ResolverPulsacionTests(unittest.TestCase):
@@ -419,6 +426,17 @@ class FicheroDelHistorialTests(unittest.TestCase):
         self.assertFalse(self.path.exists())
         self.assertEqual(backup.read_text(encoding="utf-8"), "{esto no es json")
 
+    def test_apartar_otra_vez_no_pisa_la_copia_anterior(self):
+        """La copia de la primera vez puede ser la unica que queda."""
+        copias = []
+        for texto in ("{uno", "{dos", "{tres"):
+            self.path.write_text(texto, encoding="utf-8")
+            copias.append(quarantine_history(self.path))
+        self.assertEqual([copia.read_text(encoding="utf-8") for copia in copias], ["{uno", "{dos", "{tres"])
+        self.assertEqual(
+            [copia.name[len(self.path.name) :] for copia in copias],
+            [".bak", ".bak2", ".bak3"],
+        )
 
     def test_un_fichero_que_no_es_utf8_tampoco_tumba_el_arranque(self):
         """Los bytes raros fallan al decodificar, antes de llegar al JSON."""

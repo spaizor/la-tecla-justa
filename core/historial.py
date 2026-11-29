@@ -78,9 +78,14 @@ def quarantine_history(path: Path) -> Path | None:
     No se borra nada: el fichero estropeado se puede abrir a mano y casi
     siempre queda dentro la mayor parte de las partidas. Y al quitarlo de en
     medio, el guardado de la siguiente partida crea un fichero nuevo en vez de
-    escribir encima del unico ejemplar que quedaba.
+    escribir encima del unico ejemplar que quedaba. Si ya habia una copia de
+    otra vez no se pisa: la nueva lleva numero (`.bak2`, `.bak3`...).
     """
     backup_path = path.with_name(f"{path.name}.bak")
+    number = 2
+    while backup_path.exists():
+        backup_path = path.with_name(f"{path.name}.bak{number}")
+        number += 1
     try:
         os.replace(path, backup_path)
     except OSError:

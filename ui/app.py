@@ -13,7 +13,18 @@ import time
 import tkinter as tk
 from tkinter import messagebox, scrolledtext, ttk
 
-from core.ajustes import Goal, goal_from_settings, read_settings, save_settings
+from core.ajustes import (
+    DURATIONS,
+    MODES,
+    PHRASE_COUNTS,
+    Goal,
+    Preferences,
+    goal_from_settings,
+    preferences_from_settings,
+    read_settings,
+    save_settings,
+    with_preferences,
+)
 from core.estadisticas import key_label, key_totals, meets_goal, most_missed, previous_best, record_accuracy
 from core.frases import PHRASE_LEVELS, level_key, level_label, phrase_variant, phrases_for
 from core.historial import (
@@ -55,9 +66,13 @@ from ui.ventana import fit_window, load_scale, px, wrap_to_width
 from utils.logger_config import log_event, log_exception, log_warning
 from utils.paths import APP_DIR, HISTORY_PATH, SETTINGS_PATH, can_write, resource_path
 from utils.readme import read_readme
+from utils.textos import count_text
 from utils.version import APP_VERSION
+from utils.windows import caps_lock_on
 
 APP_TITLE = "La Tecla Justa"
+# El titulo de la barra. Con el busca `main.py` la ventana que ya este abierta.
+WINDOW_TITLE = f"{APP_TITLE} v{APP_VERSION}"
 ICON_FILE = "icono.ico"
 # Medidas al 100 % de escala. El minimo cabe en un portatil 1920x1080 al 150 %,
 # que son 1280x720 de los de aqui, menos la barra de tareas y la de titulo.
@@ -83,8 +98,8 @@ TIMER_DANGER_SECONDS = 5
 MIN_PPM_SECONDS = 1.0
 # Cuanto se queda en rojo el caracter en el que te has trabado.
 ERROR_FLASH_MS = 240
-PHRASE_COUNTS = ("1", "3", "5", "10")
-DURATIONS = ("30", "60", "120")
+# Cada cuanto se mira, jugando, si la frase tiene el foco y si hay Bloq Mayus.
+WATCH_MS = 150
 PHRASE_PLACEHOLDER = "Aquí aparecerá la frase a escribir."
 # La cuenta atras cambia de color en cada paso: es lo que la hace visible sin
 # tener que mirarla fijamente. Cualquier numero fuera del mapa cae en el gris.
@@ -96,7 +111,7 @@ class TypingGameApp(tk.Tk):
 
     def __init__(self) -> None:
         super().__init__()
-        self.title(f"{APP_TITLE} v{APP_VERSION}")
+        self.title(WINDOW_TITLE)
         load_scale(self)
         fit_window(self, APP_SIZE, APP_MIN_SIZE)
         self._set_icon()
@@ -104,12 +119,15 @@ class TypingGameApp(tk.Tk):
         self.history_path = HISTORY_PATH
         self.history_data, self.history_warning = self._load_history()
 
-        self.mode_var = tk.StringVar(value="Frases")
-        self.level_var = tk.StringVar(value=level_label("Normal"))
-        self.accents_var = tk.BooleanVar(value=False)
-        self.pending_var = tk.BooleanVar(value=False)
-        self.phrase_count_var = tk.StringVar(value="3")
-        self.duration_var = tk.StringVar(value="60")
+        settings = read_settings(SETTINGS_PATH)
+        # Lo ultimo que se sabe guardado, para no escribir al cerrar si no cambia.
+        self.saved_preferences = preferences_from_settings(settings)
+        self.mode_var = tk.StringVar(value=self.saved_preferences.mode)
+        self.level_var = tk.StringVar(value=level_label(self.saved_preferences.level))
+        self.accents_var = tk.BooleanVar(value=self.saved_preferences.accents)
+        self.pending_var = tk.BooleanVar(value=self.saved_preferences.pending)
+        self.phrase_count_var = tk.StringVar(value=self.saved_preferences.phrase_count)
+        self.duration_var = tk.StringVar(value=self.saved_preferences.duration)
         self.timer_var = tk.StringVar(value="Crono: listo")
         self.status_var = tk.StringVar(value="Pulsa 'Iniciar partida' o F5 para comenzar.")
         self.goal_status_var = tk.StringVar(value="")
@@ -137,6 +155,7 @@ class TypingGameApp(tk.Tk):
         self.countdown_job: str | None = None
         self.countdown_clear_job: str | None = None
         self.flash_job: str | None = None
+        self.watch_job: str | None = None
         self.current_phrase = ""
         self.phrases_done = 0
         self.phrase_target = 1
@@ -152,7 +171,6 @@ class TypingGameApp(tk.Tk):
         self.last_result: SessionResult | None = None
         # Frases ya salidas por bloque, para no repetir ninguna hasta haberlas
         # visto todas. Vienen de `ajustes.json` para que valga entre aperturas.
-        settings = read_settings(SETTINGS_PATH)
         self.seen_phrases = seen_from_settings(settings)
         # Frases escritas sin errores con «Solo frases pendientes» activada, por
         # bloque. Con la casilla activada ya no salen. La casilla se fija al
@@ -167,6 +185,7 @@ class TypingGameApp(tk.Tk):
         theme.apply_theme(self, self.fonts)
         self._build_ui()
         self._bind_shortcuts()
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
         self._render_phrase()
         self._refresh_history_view()
         self._update_mode_state()
@@ -287,7 +306,7 @@ class TypingGameApp(tk.Tk):
         self.mode_combo = ttk.Combobox(
             controls,
             textvariable=self.mode_var,
-            values=("Frases", "Contrarreloj"),
+            values=MODES,
             state="readonly",
             width=16,
         )
@@ -439,6 +458,16 @@ class TypingGameApp(tk.Tk):
             fg=theme.TEXT,
             font=self.fonts["countdown"],
         )
+        # Los avisos de mientras juegas salen en el mismo hueco, cuando la
+        # cuenta atras lo deja libre.
+        self.notice_label = tk.Label(
+            self.countdown_area,
+            text="",
+            bg=theme.PHRASE_BG,
+            fg=theme.WARN,
+            font=self.fonts["section"],
+        )
+        self.notice_label.bind("<Button-1>", self._on_phrase_click)
 
         status_box = ttk.Frame(left, style="Panel.TFrame")
         status_box.grid(row=3, column=0, sticky="sew", pady=px(10, 0))
@@ -587,7 +616,9 @@ class TypingGameApp(tk.Tk):
         fit_window(popup, README_SIZE, README_MIN_SIZE)
         popup.configure(bg=theme.BACKGROUND)
         popup.transient(self)
+        popup.bind("<Escape>", lambda _event: popup.destroy())
         popup.grab_set()
+        popup.focus_set()
 
         root = ttk.Frame(popup, padding=px(14), style="Root.TFrame")
         root.pack(fill="both", expand=True)
@@ -620,6 +651,38 @@ class TypingGameApp(tk.Tk):
         # concretos que `<KeyPress>`, Tk les da prioridad.
         self.phrase_text.bind("<F5>", self._on_shortcut_start)
         self.phrase_text.bind("<Escape>", self._on_shortcut_finish)
+        # Llega tambien por lo que hay dentro de la ventana, pero no por la de
+        # progresion ni la del README.
+        self.bind("<FocusIn>", self._on_focus_in)
+
+    def _on_focus_in(self, _event: tk.Event) -> None:
+        """Jugando, el foco de esta ventana es siempre de la frase.
+
+        Un clic en la tabla se lo quitaba y las teclas no llegaban a ningun
+        sitio con el crono en marcha.
+        """
+        if self.session_active:
+            self.phrase_text.focus_set()
+
+    def _watch_play(self) -> None:
+        """Avisa, mientras juegas, de lo que hace que teclear no sirva de nada."""
+        self.watch_job = self.after(WATCH_MS, self._watch_play)
+        # Se le pregunta a Tk y no con `focus_get`, que revienta si el foco esta
+        # en la lista de un desplegable.
+        if str(self.tk.call("focus")) != str(self.phrase_text):
+            self._show_notice("Las teclas no llegan al juego: haz clic en la frase para seguir.")
+        elif caps_lock_on():
+            self._show_notice("Bloq Mayús está activado.")
+        else:
+            self._show_notice("")
+
+    def _show_notice(self, text: str) -> None:
+        """Pone un aviso debajo de la frase. Vacio, o con la cuenta atras, lo retira."""
+        if not text or self.countdown_job is not None or self.countdown_clear_job is not None:
+            self.notice_label.place_forget()
+            return
+        self.notice_label.configure(text=text, wraplength=max(1, self.countdown_area.winfo_width()))
+        self.notice_label.place(relx=0.5, rely=0.5, anchor="center")
 
     def _visible_history(self) -> list[dict]:
         """Partidas que se pintan en la tabla.
@@ -643,7 +706,7 @@ class TypingGameApp(tk.Tk):
         if not visible:
             if self.history_data:
                 self.summary_var.set(
-                    f"Tabla limpiada. El fichero conserva {len(self.history_data)} partidas: "
+                    f"Tabla limpiada. El fichero conserva {count_text(len(self.history_data), 'partida', 'partidas')}: "
                     "pulsa 'Mostrar historial' para volver a verlas."
                 )
             else:
@@ -783,6 +846,7 @@ class TypingGameApp(tk.Tk):
         self._show_goal_status("")
         self.status_var.set("Prepárate: la frase ya está en pantalla.")
         self._run_countdown(COUNTDOWN_SECONDS)
+        self._watch_play()
 
     def _run_countdown(self, remaining: int) -> None:
         if not self.session_active:
@@ -826,7 +890,7 @@ class TypingGameApp(tk.Tk):
             self.timer_label.configure(style=style_name)
 
     def _cancel_jobs(self) -> None:
-        for attribute in ("ui_job", "countdown_job", "countdown_clear_job", "flash_job"):
+        for attribute in ("ui_job", "countdown_job", "countdown_clear_job", "flash_job", "watch_job"):
             job = getattr(self, attribute)
             if job is not None:
                 self.after_cancel(job)
@@ -855,6 +919,7 @@ class TypingGameApp(tk.Tk):
         # `_cancel_jobs` para el temporizador que lo retira, pero si la partida
         # se cancela con Escape durante la cuenta atras el numero sigue puesto.
         self._hide_countdown()
+        self._show_notice("")
         self._set_timer_style("Timer.TLabel")
         self.phrase_text.tag_remove("bad", "1.0", tk.END)
         # Tambien si se cancela: las frases que se han visto ya cuentan como salidas.
@@ -920,8 +985,9 @@ class TypingGameApp(tk.Tk):
         parts = [
             f"{'Partida finalizada' if result.completed else 'Partida incompleta, no cuenta para récords ni medias'}. "
             f"{result.ppm:.1f} ppm, {result.accuracy:.1f}% de precisión, "
-            f"{result.errors} errores en {result.keystrokes} pulsaciones y "
-            f"{result.completed_phrases} frases completas."
+            f"{count_text(result.errors, 'error', 'errores')} en "
+            f"{count_text(result.keystrokes, 'pulsación', 'pulsaciones')} y "
+            f"{count_text(result.completed_phrases, 'frase completa', 'frases completas')}."
         ]
         if self.pending_session:
             parts.append(self._pending_message())
@@ -1027,9 +1093,9 @@ class TypingGameApp(tk.Tk):
         # de `Borrar partida` y conviene dejar claro cual de los dos es cual.
         confirm = messagebox.askyesno(
             APP_TITLE,
-            f"¿Quitar de la tabla las {len(self._visible_history())} partidas que se ven?\n\n"
+            f"¿Quitar de la tabla {count_text(len(self._visible_history()), 'partida', 'partidas')}?\n\n"
             "No se borra nada: el fichero del historial se queda como está y "
-            "puedes volver a mostrarlo con el mismo boton.",
+            "puedes volver a mostrarlo con el mismo botón.",
             icon=messagebox.QUESTION,
         )
         if not confirm:
@@ -1042,13 +1108,11 @@ class TypingGameApp(tk.Tk):
     def show_progress(self) -> None:
         """Abre la ventana con la evolucion del historial guardado."""
         records = complete_records(self.history_data)
-        if not records:
-            messagebox.showinfo(APP_TITLE, "Todavía no hay partidas completas de las que ver la progresión.")
-            return
-
         # Se le pasa el historial entero, no lo que ensena la tabla: el sentido
         # de la ventana es mirar mas atras de las veinte ultimas partidas. Las
         # cortadas a medias se quedan fuera: falsearian las medias y la linea.
+        # Sin ninguna se abre igual: el objetivo y las frases completadas no
+        # salen del historial.
         ProgressWindow(self, records, SETTINGS_PATH)
 
     def _set_new_phrase(self) -> None:
@@ -1080,17 +1144,56 @@ class TypingGameApp(tk.Tk):
             log_event("BLOQUE_COMPLETADO", nivel=level, tildes="si" if accents else "no")
 
     def _save_seen_phrases(self) -> None:
-        """Guarda en `ajustes.json` las frases que ya han salido.
+        """Guarda en `ajustes.json` las frases que ya han salido y lo elegido.
 
         Se llama al terminar la partida y no con cada frase, que seria escribir
         en disco mientras tecleas. Se relee el fichero antes para no pisar el
         objetivo. Si falla solo se apunta: lo peor es alguna frase repetida.
         """
         try:
+            preferences = self._preferences()
             settings = with_seen(read_settings(SETTINGS_PATH), self.seen_phrases)
-            save_settings(SETTINGS_PATH, with_done(settings, self.done_phrases))
+            settings = with_done(settings, self.done_phrases)
+            save_settings(SETTINGS_PATH, with_preferences(settings, preferences))
+            self.saved_preferences = preferences
         except OSError as exc:
             log_exception("ERROR_GUARDANDO_FRASES_VISTAS", exc)
+
+    def _preferences(self) -> Preferences:
+        """Lo que hay elegido ahora mismo en los controles."""
+        return Preferences(
+            mode=self.mode_var.get(),
+            level=self._level(),
+            phrase_count=self.phrase_count_var.get(),
+            duration=self.duration_var.get(),
+            accents=self.accents_var.get(),
+            pending=self.pending_var.get(),
+        )
+
+    def _save_preferences(self) -> None:
+        """Guarda lo elegido si ha cambiado desde la ultima vez."""
+        preferences = self._preferences()
+        if preferences == self.saved_preferences:
+            return
+        try:
+            save_settings(SETTINGS_PATH, with_preferences(read_settings(SETTINGS_PATH), preferences))
+            self.saved_preferences = preferences
+        except OSError as exc:
+            log_exception("ERROR_GUARDANDO_PREFERENCIAS", exc)
+
+    def _on_close(self) -> None:
+        """Cierra la ventana guardando antes la partida a medias y lo elegido.
+
+        Pase lo que pase se cierra: un fallo al guardar no puede dejar una
+        ventana que no hay forma de quitar.
+        """
+        try:
+            self.finish_session()
+            self._save_preferences()
+        except Exception as exc:
+            log_exception("ERROR_AL_CERRAR", exc)
+        finally:
+            self.destroy()
 
     def _render_phrase(self) -> None:
         """Pinta la frase: verde lo entregado, gris lo pendiente, cursor en medio.

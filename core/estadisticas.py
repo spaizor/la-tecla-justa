@@ -60,8 +60,21 @@ def record_mode(record: dict) -> str:
     return mode or "-"
 
 
-def filter_records(records: list[dict], mode: str = "", level: str = "") -> list[dict]:
-    """Deja las partidas de un modo y una dificultad. Cadena vacia = todas.
+def record_accents(record: dict) -> bool | None:
+    """Si la partida fue con tildes, o `None` si el registro no lo dice."""
+    accents = record.get("accents")
+    return accents if isinstance(accents, bool) else None
+
+
+def filter_records(
+    records: list[dict],
+    mode: str = "",
+    level: str = "",
+    accents: bool | None = None,
+) -> list[dict]:
+    """Deja las partidas de un modo, una dificultad y una variante de tildes.
+
+    Cadena vacia o `None` son todas.
 
     El filtro existe porque el ppm de `Facil` sin tildes y el de `Dificil` con
     ellas no son la misma medida: mezclarlos en una linea da una evolucion que
@@ -72,6 +85,8 @@ def filter_records(records: list[dict], mode: str = "", level: str = "") -> list
         result = [item for item in result if record_mode(item) == mode]
     if level:
         result = [item for item in result if record_level(item) == level]
+    if accents is not None:
+        result = [item for item in result if record_accents(item) is accents]
     return list(result)
 
 
@@ -101,12 +116,14 @@ class GroupStats:
     ppm_best: float
     accuracy_avg: float
     errors_total: int
+    # Variante de tildes del grupo. `None` en los que mezclan o no lo saben.
+    accents: bool | None = None
 
 
-def summarize(records: list[dict], label: str = "Total") -> GroupStats:
+def summarize(records: list[dict], label: str = "Total", accents: bool | None = None) -> GroupStats:
     """Medias y mejor marca de un grupo de partidas."""
     if not records:
-        return GroupStats(label, 0, 0.0, 0.0, 0.0, 0)
+        return GroupStats(label, 0, 0.0, 0.0, 0.0, 0, accents)
 
     ppms = [history_ppm(item) for item in records]
     accuracies = [record_accuracy(item) for item in records]
@@ -124,19 +141,23 @@ def summarize(records: list[dict], label: str = "Total") -> GroupStats:
         ppm_best=max(ppms),
         accuracy_avg=sum(accuracies) / len(accuracies),
         errors_total=errors,
+        accents=accents,
     )
 
 
 def stats_by_mode(records: list[dict]) -> list[GroupStats]:
-    """Desglose por modo y dificultad, con la etiqueta de la tabla.
+    """Desglose por modo, dificultad y tildes, con la etiqueta de la tabla.
 
     Reutiliza `mode_label` para que el desglose se lea igual que la columna
-    MODO del panel principal: `Frases (N)`.
+    MODO del panel principal: `Frases (N)`. Las tildes van aparte, en `accents`:
+    las teclas muertas bajan tanto el ritmo que una media de las dos variantes
+    no diria nada. Primero va la variante sin tildes.
     """
-    groups: dict[str, list[dict]] = {}
+    groups: dict[tuple[str, bool | None], list[dict]] = {}
     for item in records:
-        groups.setdefault(mode_label(item), []).append(item)
-    return [summarize(group, label) for label, group in sorted(groups.items())]
+        groups.setdefault((mode_label(item), record_accents(item)), []).append(item)
+    ordered = sorted(groups.items(), key=lambda pair: (pair[0][0], pair[0][1] is None, pair[0][1] is True))
+    return [summarize(group, label, accents) for (label, accents), group in ordered]
 
 
 def ppm_series(records: list[dict]) -> list[float]:
@@ -189,17 +210,12 @@ def previous_best(records: list[dict], mode: str, level: str, accents: bool) -> 
     """Mejor ppm guardado en el mismo modo, nivel y variante de tildes.
 
     Es contra lo que se mide si una partida recien jugada es un record, asi que
-    se llama antes de guardarla. Las tildes cuentan aunque la ventana de
-    progresion no filtre por ellas: las teclas muertas bajan mucho el ritmo, y
-    un record sin tildes no se bate escribiendo con ellas. `None` si no hay
+    se llama antes de guardarla. Las tildes cuentan: las teclas muertas bajan
+    mucho el ritmo, y un record sin tildes no se bate escribiendo con ellas. `None` si no hay
     partidas del grupo, que en la primera no hay nada que batir. Las partidas
     cortadas antes de acabar no cuentan.
     """
-    group = [
-        item
-        for item in filter_records(records, mode=mode, level=level)
-        if item.get("accents") is accents and is_complete(item)
-    ]
+    group = [item for item in filter_records(records, mode, level, accents) if is_complete(item)]
     if not group:
         return None
     return max(history_ppm(item) for item in group)

@@ -112,6 +112,21 @@ class TestResumen(unittest.TestCase):
         self.assertEqual(groups["Frases (F)"].games, 2)
         self.assertAlmostEqual(groups["Frases (F)"].ppm_avg, 50.0)
 
+    def test_las_tildes_se_filtran_y_se_desglosan_aparte(self):
+        records = [
+            {**make_record(40.0, "90.0%"), "accents": True},
+            {**make_record(60.0, "95.0%"), "accents": False},
+            {**make_record(50.0, "92.0%"), "accents": "raro"},
+        ]
+        self.assertEqual(ppm_series(filter_records(records, accents=False)), [60.0])
+        self.assertEqual(ppm_series(filter_records(records, accents=True)), [40.0])
+        self.assertEqual(len(filter_records(records)), 3)
+        groups = [(group.label, group.accents, group.ppm_avg) for group in stats_by_mode(records)]
+        self.assertEqual(
+            groups,
+            [("Frases (N)", False, 60.0), ("Frases (N)", True, 40.0), ("Frases (N)", None, 50.0)],
+        )
+
 
 class TestSeries(unittest.TestCase):
     def test_la_serie_va_de_la_mas_antigua_a_la_mas_reciente(self):

@@ -10,7 +10,7 @@ dist/
 
 # Datos de cada jugador: se crean junto a main.py o al .exe
 historial_partidas.json
-historial_partidas.json.bak
+historial_partidas.json.bak*
 ajustes.json
 *.tmp
 

@@ -33,8 +33,12 @@ def is_typing_char(char: str) -> bool:
     dejaria fuera la arroba, la barra invertida y las llaves. Los atajos reales
     (Ctrl+V, Ctrl+A) traen caracteres de control, que no son imprimibles, y las
     teclas sin caracter (flechas, F5, retroceso) traen cadena vacia.
+
+    Una tecla muerta seguida de una letra que no la admite manda los dos
+    caracteres en el mismo evento (`´x`). Es texto que no toca, asi que cuenta:
+    nunca coincide con el caracter pendiente y se apunta como un fallo.
     """
-    return len(char) == 1 and char.isprintable()
+    return bool(char) and char.isprintable()
 
 
 def resolve_keystroke(target: str, position: int, char: str) -> bool:

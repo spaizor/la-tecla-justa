@@ -48,8 +48,13 @@ from core.sorteo import deck_key, done_count, done_from_settings
 from ui import theme
 from ui.ventana import fit_window, px, wrap_to_width
 from utils.logger_config import log_event, log_exception
+from utils.textos import count_text
 
 ALL_LABEL = "Todos"
+# Filtro de tildes: el texto del desplegable y lo que pide a `filter_records`.
+ACCENTS_FILTER = {"Todas": None, "Sin tildes": False, "Con tildes": True}
+# La columna de tildes del desglose. El total y las partidas sin el dato, vacio.
+ACCENTS_CELL = {True: "Sí", False: "No", None: ""}
 # Medidas al 100 % de escala, con el mismo criterio que la ventana principal.
 WINDOW_SIZE = (1400, 880)
 WINDOW_MIN_SIZE = (1235, 585)
@@ -135,10 +140,14 @@ class ProgressWindow(tk.Toplevel):
         fit_window(self, WINDOW_SIZE, WINDOW_MIN_SIZE)
         self.configure(bg=theme.BACKGROUND)
         self.transient(parent)
+        self.bind("<Escape>", lambda _event: self.destroy())
         self.grab_set()
+        # Sin el foco aqui, Escape no llegaria hasta haber hecho clic dentro.
+        self.focus_set()
 
         self.mode_var = tk.StringVar(value=ALL_LABEL)
         self.level_var = tk.StringVar(value=ALL_LABEL)
+        self.accents_var = tk.StringVar(value=next(iter(ACCENTS_FILTER)))
         self.metric_var = tk.StringVar(value="Ritmo (ppm)")
         self.trend_var = tk.StringVar(value="")
         self.goal_var = tk.StringVar(value="")
@@ -191,7 +200,17 @@ class ProgressWindow(tk.Toplevel):
         )
         self.level_box.grid(row=0, column=4, sticky="w")
 
-        ttk.Label(filters, text="Métrica", style="Info.TLabel").grid(row=0, column=5, sticky="e", padx=px(16, 6))
+        ttk.Label(filters, text="Tildes", style="Info.TLabel").grid(row=0, column=5, sticky="e", padx=px(16, 6))
+        self.accents_box = ttk.Combobox(
+            filters,
+            textvariable=self.accents_var,
+            state="readonly",
+            width=12,
+            values=list(ACCENTS_FILTER),
+        )
+        self.accents_box.grid(row=0, column=6, sticky="w")
+
+        ttk.Label(filters, text="Métrica", style="Info.TLabel").grid(row=0, column=7, sticky="e", padx=px(16, 6))
         self.metric_box = ttk.Combobox(
             filters,
             textvariable=self.metric_var,
@@ -199,14 +218,14 @@ class ProgressWindow(tk.Toplevel):
             width=16,
             values=list(METRICS),
         )
-        self.metric_box.grid(row=0, column=6, sticky="w")
+        self.metric_box.grid(row=0, column=8, sticky="w")
 
         # El boton va en la fila de los filtros y no en un pie propio: en una
         # pantalla baja, esa linea se la quitaba a la grafica.
-        filters.grid_columnconfigure(7, weight=1)
-        ttk.Button(filters, text="Cerrar", command=self.destroy).grid(row=0, column=7, sticky="e")
+        filters.grid_columnconfigure(9, weight=1)
+        ttk.Button(filters, text="Cerrar", command=self.destroy).grid(row=0, column=9, sticky="e")
 
-        for box in (self.mode_box, self.level_box, self.metric_box):
+        for box in (self.mode_box, self.level_box, self.accents_box, self.metric_box):
             box.bind("<<ComboboxSelected>>", self._on_filter_change)
 
         cards = ttk.Frame(root, style="Root.TFrame")
@@ -271,18 +290,21 @@ class ProgressWindow(tk.Toplevel):
         table_panel.grid_columnconfigure(0, weight=1)
         table_panel.grid_rowconfigure(1, weight=1)
 
-        ttk.Label(table_panel, text="Desglose por modo y dificultad", style="Section.TLabel").grid(
+        ttk.Label(table_panel, text="Desglose por modo, dificultad y tildes", style="Section.TLabel").grid(
             row=0,
             column=0,
             sticky="w",
         )
 
-        columns = ("grupo", "partidas", "ppm_medio", "ppm_mejor", "precision", "errores")
+        columns = ("grupo", "tildes", "partidas", "ppm_medio", "ppm_mejor", "precision", "errores")
+        # Las dos de ppm van con una palabra para que quepa la de tildes: entre
+        # las tres tablas no sobra ancho (ver `WINDOW_MIN_SIZE`).
         headings = [
             ("grupo", "GRUPO", 112),
+            ("tildes", "TILDES", 58),
             ("partidas", "PARTIDAS", 74),
-            ("ppm_medio", "PPM MEDIO", 86),
-            ("ppm_mejor", "MEJOR PPM", 88),
+            ("ppm_medio", "PPM", 54),
+            ("ppm_mejor", "MEJOR", 60),
             ("precision", "PRECISIÓN", 82),
             ("errores", "ERRORES", 70),
         ]
@@ -416,7 +438,7 @@ class ProgressWindow(tk.Toplevel):
     def _selected_records(self) -> list[dict]:
         mode = "" if self.mode_var.get() == ALL_LABEL else self.mode_var.get()
         level = "" if self.level_var.get() == ALL_LABEL else level_key(self.level_var.get())
-        return filter_records(self.records, mode=mode, level=level)
+        return filter_records(self.records, mode, level, ACCENTS_FILTER[self.accents_var.get()])
 
     def _refresh(self) -> None:
         records = self._selected_records()
@@ -439,7 +461,8 @@ class ProgressWindow(tk.Toplevel):
         values = self._series(records)
         if len(values) < SMOOTH_WINDOW * 2:
             faltan = SMOOTH_WINDOW * 2 - len(values)
-            self.trend_var.set(f"Faltan {faltan} partidas para poder comparar tramos.")
+            verbo = "Falta" if faltan == 1 else "Faltan"
+            self.trend_var.set(f"{verbo} {count_text(faltan, 'partida', 'partidas')} para poder comparar tramos.")
             return
 
         unit = METRICS[self.metric_var.get()][1]
@@ -469,8 +492,9 @@ class ProgressWindow(tk.Toplevel):
             self.goal_var.set(f"{goal_text}: no hay partidas en el filtro.")
             return
         # Con menos partidas que la ventana, «las ultimas 10» seria mentira.
-        tramo = f"las últimas {total}" if total == GOAL_WINDOW else str(total)
-        self.goal_var.set(f"{goal_text}: cumplido en {hits} de {tramo} partidas del filtro.")
+        partidas = count_text(total, "partida", "partidas")
+        tramo = f"las últimas {partidas}" if total == GOAL_WINDOW else partidas
+        self.goal_var.set(f"{goal_text}: cumplido en {hits} de {tramo} del filtro.")
 
     def _save_goal(self) -> None:
         ppm = parse_number(self.goal_ppm_var.get())
@@ -534,9 +558,9 @@ class ProgressWindow(tk.Toplevel):
         # Las partidas de antes del recuento por tecla no cuentan, y conviene
         # que se vea: la tabla puede salir de muchas menos partidas que el resto.
         partidas = (
-            f"{len(with_data)} partidas con datos."
+            f"{count_text(len(with_data), 'partida', 'partidas')} con datos."
             if len(with_data) == len(records)
-            else f"{len(with_data)} de {len(records)} partidas con datos."
+            else f"{len(with_data)} de {count_text(len(records), 'partida', 'partidas')} con datos."
         )
         if not weak:
             self.keys_note_var.set(
@@ -577,6 +601,7 @@ class ProgressWindow(tk.Toplevel):
                 tk.END,
                 values=(
                     group.label,
+                    ACCENTS_CELL[group.accents],
                     group.games,
                     f"{group.ppm_avg:.1f}",
                     f"{group.ppm_best:.1f}",
@@ -605,7 +630,11 @@ class ProgressWindow(tk.Toplevel):
             canvas.create_text(
                 width // 2,
                 height // 2,
-                text="No hay partidas que encajen con el filtro.",
+                text=(
+                    "No hay partidas que encajen con el filtro."
+                    if self.records
+                    else "Todavía no hay partidas completas de las que ver la progresión."
+                ),
                 fill=theme.TEXT_MUTED,
                 font=("Segoe UI", 11),
             )
