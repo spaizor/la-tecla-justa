@@ -430,9 +430,9 @@ class ProgressWindow(tk.Toplevel):
         total = len(self.records)
         shown = len(records)
         if shown == total:
-            self.summary_var.set(f"{total} partidas en el historial.")
+            self.summary_var.set(f"{total} partidas completas en el historial.")
         else:
-            self.summary_var.set(f"{shown} de {total} partidas del historial pasan el filtro.")
+            self.summary_var.set(f"{shown} de {total} partidas completas del historial pasan el filtro.")
 
     def _refresh_trend(self, records: list[dict]) -> None:
         values = self._series(records)

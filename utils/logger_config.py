@@ -36,7 +36,13 @@ def get_logger() -> logging.Logger:
     logger.setLevel(logging.INFO)
     logger.propagate = False
 
-    handler = logging.FileHandler(log_path(), encoding="utf-8")
+    try:
+        handler: logging.Handler = logging.FileHandler(log_path(), encoding="utf-8")
+    except OSError:
+        # Sin permiso de escritura el juego sigue sin log: se puede jugar igual
+        # y la ventana avisa al abrir. Antes el fallo saltaba aqui, antes de que
+        # hubiera ventana donde contarlo.
+        handler = logging.NullHandler()
     handler.setFormatter(
         logging.Formatter(
             "%(asctime)s | %(levelname)s | %(message)s",

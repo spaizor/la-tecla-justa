@@ -56,6 +56,14 @@ class TestLecturaDefensiva(unittest.TestCase):
         self.assertEqual(stats.ppm_avg, 0.0)
 
 
+class TestRecordConPartidasCortadas(unittest.TestCase):
+    def test_una_partida_cortada_no_es_el_record(self):
+        cortada = {**make_record(240.0, "100%"), "accents": False, "completed": False}
+        buena = {**make_record(50.0, "95%"), "accents": False}
+        self.assertEqual(previous_best([cortada, buena], "Frases", "Normal", False), 50.0)
+        self.assertIsNone(previous_best([cortada], "Frases", "Normal", False))
+
+
 class TestFiltros(unittest.TestCase):
     def setUp(self):
         self.records = [

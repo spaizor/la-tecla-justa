@@ -51,7 +51,9 @@ def read_history(path: Path) -> list[dict]:
         return []
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
+        # `ValueError` y no solo `JSONDecodeError`: un fichero con bytes que no
+        # son UTF-8 falla antes, al decodificar, y tumbaba el arranque.
         raise UnreadableHistory(str(exc)) from exc
     if not isinstance(data, list):
         raise UnreadableHistory("el fichero no contiene una lista de partidas")
@@ -87,12 +89,54 @@ def quarantine_history(path: Path) -> Path | None:
 
 
 def save_history(path: Path, records: list[dict]) -> None:
-    """Guarda de forma atomica las ultimas `HISTORY_LIMIT` partidas.
+    """Guarda de forma atomica las partidas que deja `trim_history`.
 
     Un corte a mitad de escritura deja el historial anterior intacto en vez de
     un JSON a medias: ver `write_json_atomic`.
     """
-    write_json_atomic(path, records[:HISTORY_LIMIT])
+    write_json_atomic(path, trim_history(records))
+
+
+def is_complete(record: dict) -> bool:
+    """Indica si la partida llego al final y cuenta para records y medias.
+
+    Las guardadas antes de que existiera el campo se dan por completas.
+    """
+    return record.get("completed") is not False
+
+
+def complete_records(records: list[dict]) -> list[dict]:
+    """Partidas que cuentan para records y medias, en el mismo orden."""
+    return [item for item in records if is_complete(item)]
+
+
+def trim_history(records: list[dict], limit: int = HISTORY_LIMIT) -> list[dict]:
+    """Recorta a las ultimas `limit` partidas sin perder ningun record.
+
+    La mejor partida de cada modo, nivel y variante de tildes se conserva por
+    antigua que sea: si se cayera por abajo, una marca peor se anunciaria como
+    record. Las que se van son las mas antiguas de las demas, y el orden no
+    cambia. Los grupos son doce como mucho, asi que siempre sobra sitio.
+    """
+    if len(records) <= limit:
+        return list(records)
+
+    best: dict[tuple[str, str, bool], int] = {}
+    for index, item in enumerate(records):
+        if not is_complete(item):
+            continue
+        key = (str(item.get("mode", "")), str(item.get("level", "")), item.get("accents") is True)
+        if key not in best or history_ppm(item) > history_ppm(records[best[key]]):
+            best[key] = index
+
+    # Los records primero y despues las mas recientes, que son las primeras de
+    # la lista, hasta llenar el cupo.
+    keep = set(sorted(best.values())[:limit])
+    for index in range(len(records)):
+        if len(keep) >= limit:
+            break
+        keep.add(index)
+    return [item for index, item in enumerate(records) if index in keep]
 
 
 def history_ppm(record: dict) -> float:
@@ -158,6 +202,7 @@ def record_from_result(result: SessionResult) -> dict:
         "ppm": f"{result.ppm:.1f}",
         "ppm_value": round(result.ppm, 3),
         "completed_phrases": result.completed_phrases,
+        "completed": result.completed,
         "key_presses": dict(sorted(result.key_presses.items())),
         "key_misses": dict(sorted(result.key_misses.items())),
     }

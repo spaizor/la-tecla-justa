@@ -79,6 +79,8 @@ a = Analysis(
     # Las frases no hace falta incluirlas: son un modulo Python y entran solas.
     datas=[
         (str(readme_file), "."),
+        # El mismo icono del .exe, para las ventanas: Tk no lo coge solo.
+        (str(icon_file), "."),
     ],
     hiddenimports=[],
     hookspath=[],

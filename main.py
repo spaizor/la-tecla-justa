@@ -1,12 +1,23 @@
 """Punto de entrada de La Tecla Justa."""
 
+import ctypes
+
 from ui.app import TypingGameApp
 from utils.logger_config import log_event, log_exception
+
+
+def set_taskbar_identity() -> None:
+    """Separa el juego de Python en la barra de tareas, para que use su icono."""
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("spaizor.LaTeclaJusta")
+    except (AttributeError, OSError):
+        pass
 
 
 def main() -> None:
     """Abre la ventana del juego dejando constancia en `info.log`."""
     log_event("PROGRAMA_ABIERTO")
+    set_taskbar_identity()
     try:
         app = TypingGameApp()
         app.mainloop()

@@ -23,7 +23,7 @@ Todavía no hay una versión publicada con el `.exe`. De momento se ejecuta desd
   última.
 - **Modo contrarreloj**: frases encadenadas durante 30, 60 o 120 segundos. El tiempo arranca con
   la primera pulsación.
-- **Tres niveles**: *Fácil*, *Normal* y *Difícil*, con cien frases cada uno. El difícil incluye
+- **Tres niveles**: *Fácil*, *Normal* y *Difícil*, con trescientas frases cada uno. El difícil incluye
   cifras, símbolos, rutas y direcciones de correo.
 - **Con tildes o sin ellas**: la casilla *Escribir con tildes* elige entre las mismas frases con
   acentos o sin ellos. Va desmarcada de serie, porque las tildes obligan a usar teclas muertas y
@@ -31,21 +31,25 @@ Todavía no hay una versión publicada con el `.exe`. De momento se ejecuta desd
 - **Se escribe sobre la propia frase**, sin caja aparte: en verde hasta donde has llegado, con
   cursor en el carácter pendiente y un destello rojo en el que has fallado.
 - **Frases sin repetir**: salen como las cartas de una baraja. Ninguna se repite hasta que han
-  salido las cien de su nivel y variante, y entonces empieza otra vuelta. Se recuerda entre
+  salido las trescientas de su nivel y variante, y entonces empieza otra vuelta. Se recuerda entre
   partidas.
 - **Solo frases pendientes**: con esta casilla marcada, cada frase que escribes sin ningún error
-  queda completada y deja de salir; las falladas o saltadas siguen saliendo. Al completar las cien
-  de un bloque, avisa y el bloque vuelve a empezar.
+  queda completada y deja de salir; las falladas o saltadas siguen saliendo. Al completar las
+  trescientas de un bloque, avisa y el bloque vuelve a empezar.
 - **Sin trampas**: no se puede pegar texto ni seleccionar la frase.
 
 ### Ver cómo vas
 
-- **Métricas en vivo**: pulsaciones por minuto (ppm), precisión, errores y pulsaciones totales.
+- **Métricas en vivo**: palabras por minuto (ppm), precisión, errores y pulsaciones totales.
 - **Resumen al terminar**: avisa si la partida es un récord en su modo, nivel y variante de
   tildes, dice si has cumplido tu objetivo (o qué te ha faltado) y lista las tres teclas que más
   has fallado.
 - **Historial**: guarda las últimas doscientas partidas con su fecha, modo, nivel, ppm,
-  precisión, errores, frases y duración. La tabla muestra las veinte últimas.
+  precisión, errores, frases y duración. La tabla muestra las veinte últimas. Tu mejor partida
+  de cada modo, nivel y variante de tildes se conserva aunque sea más antigua.
+- **Partidas incompletas**: las que cortas con *Finalizar* o Esc, o aquellas en las que saltas
+  todas las frases, se guardan marcadas con un asterisco y no cuentan para récords, medias ni
+  objetivo.
 - **Ventana de progresión**: grafica el ritmo y la precisión partida a partida, cada uno con su
   escala, con la media de las cinco últimas, la tendencia y un desglose de medias y mejores
   marcas por modo y nivel. Se puede filtrar por modo y por nivel, porque el ritmo en *Fácil* sin
@@ -122,7 +126,8 @@ programa (junto a `main.py` o al `.exe`):
   ñ o algún símbolo: como no hay retroceso, la frase se queda parada en ese carácter hasta que la
   saltes con Tab.
 - **Los datos van junto al programa**, así que tiene que estar en una carpeta donde se pueda
-  escribir (no en *Archivos de programa*).
+  escribir (no en *Archivos de programa*). Si no se puede, el juego avisa al abrir y funciona sin
+  guardar nada.
 - `info.log` crece con cada partida y no se recorta solo; se puede borrar sin problema.
 - La interfaz está solo en español.
 - Solo se ha probado en Windows 11.
@@ -183,6 +188,7 @@ de las pulsaciones correctas, con la convención estándar de 5 pulsaciones por 
 
 ## Historial de versiones
 
+- **0.6** (29-11-2026): trescientas frases por nivel y fuera los caracteres que no tienen tecla propia. Las partidas cortadas o con todas las frases saltadas se guardan marcadas y no cuentan para records, medias ni objetivo. Los records ya no se pierden al pasar de doscientas partidas. Un historial o unos ajustes estropeados, o una carpeta sin permiso de escritura, ya no impiden abrir el juego. Icono en las ventanas.
 - **0.5** (28-11-2026): primera version publica, con todo lo de las versiones previas. El juego pasa a llamarse La Tecla Justa.
 
 ### Antes de publicarse

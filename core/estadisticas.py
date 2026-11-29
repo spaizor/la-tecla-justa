@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 
-from core.historial import history_ppm, mode_label
+from core.historial import history_ppm, is_complete, mode_label
 from core.metricas import key_for
 
 # Partidas minimas para que la media movil tenga sentido. Con menos, la linea
@@ -187,9 +187,14 @@ def previous_best(records: list[dict], mode: str, level: str, accents: bool) -> 
     se llama antes de guardarla. Las tildes cuentan aunque la ventana de
     progresion no filtre por ellas: las teclas muertas bajan mucho el ritmo, y
     un record sin tildes no se bate escribiendo con ellas. `None` si no hay
-    partidas del grupo, que en la primera no hay nada que batir.
+    partidas del grupo, que en la primera no hay nada que batir. Las partidas
+    cortadas antes de acabar no cuentan.
     """
-    group = [item for item in filter_records(records, mode=mode, level=level) if item.get("accents") is accents]
+    group = [
+        item
+        for item in filter_records(records, mode=mode, level=level)
+        if item.get("accents") is accents and is_complete(item)
+    ]
     if not group:
         return None
     return max(history_ppm(item) for item in group)

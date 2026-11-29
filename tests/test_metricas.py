@@ -9,14 +9,17 @@ import unittest
 from pathlib import Path
 
 from core.frases import PHRASE_LEVELS, PHRASE_VARIANTS, PHRASES, phrase_variant, phrases_for
+from core.ajustes import read_settings
 from core.historial import (
     UnreadableHistory,
+    complete_records,
     history_ppm,
     load_history,
     quarantine_history,
     read_history,
     record_from_result,
     save_history,
+    trim_history,
 )
 from core.metricas import (
     WORDS_PER_UNIT,
@@ -26,12 +29,21 @@ from core.metricas import (
     is_typing_char,
     key_for,
     resolve_keystroke,
+    session_is_complete,
     words_per_minute,
 )
 
 # La enye queda fuera a proposito: no es una tilde, es una letra del alfabeto
 # espanol, y ademas tiene tecla propia, asi que no obliga a componer nada.
 ACENTOS = set("áéíóúüÁÉÍÓÚÜ")
+# Lo que tiene tecla en el teclado espanol de Windows, sin las teclas muertas
+# sueltas (^ ` ~), que obligan a componer. Las vocales con tilde si se componen.
+TECLAS_ESPANOL = set(
+    string.ascii_letters
+    + string.digits
+    + " ñÑçÇáéíóúüÁÉÍÓÚÜ"
+    + "ºª\\!|\"@·#$%€&¬/()='?¿¡[]*+{}<>,;.:-_"
+)
 ESCUDO = ""  # zona de uso privado: no aparece en ningun texto real
 
 
@@ -408,6 +420,65 @@ class FicheroDelHistorialTests(unittest.TestCase):
         self.assertEqual(backup.read_text(encoding="utf-8"), "{esto no es json")
 
 
+    def test_un_fichero_que_no_es_utf8_tampoco_tumba_el_arranque(self):
+        """Los bytes raros fallan al decodificar, antes de llegar al JSON."""
+        self.path.write_bytes('[{"mode": "Cami\xf3n"}]'.encode("latin-1"))
+        with self.assertRaises(UnreadableHistory):
+            read_history(self.path)
+        self.assertEqual(read_settings(self.path), {})
+
+
+class PartidasIncompletasTests(unittest.TestCase):
+    """Una partida cortada se guarda, pero no cuenta para records ni medias."""
+
+    def test_cortarla_antes_de_acabar_no_cuenta(self):
+        self.assertFalse(session_is_complete(False, 3, timed=False))
+        self.assertFalse(session_is_complete(False, 3, timed=True))
+
+    def test_llegar_al_final_saltandolo_todo_tampoco(self):
+        """Con Tab se llega al final del modo frases sin escribir ninguna."""
+        self.assertFalse(session_is_complete(True, 0, timed=False))
+        self.assertTrue(session_is_complete(True, 1, timed=False))
+
+    def test_el_contrarreloj_agotado_cuenta_aunque_no_acabes_ninguna(self):
+        self.assertTrue(session_is_complete(True, 0, timed=True))
+
+    def test_las_partidas_antiguas_cuentan_como_completas(self):
+        antigua, cortada = {"ppm_value": 40.0}, {"ppm_value": 240.0, "completed": False}
+        self.assertEqual(complete_records([cortada, antigua]), [antigua])
+
+
+class RecorteDelHistorialTests(unittest.TestCase):
+    """El limite de partidas no puede llevarse por delante un record."""
+
+    @staticmethod
+    def _partida(ppm: float, level: str = "Normal", **extra) -> dict:
+        return {"mode": "Frases", "level": level, "accents": False, "ppm_value": ppm, **extra}
+
+    def test_por_debajo_del_limite_no_se_toca_nada(self):
+        partidas = [self._partida(1.0), self._partida(2.0)]
+        self.assertEqual(trim_history(partidas, limit=5), partidas)
+
+    def test_sin_records_antiguos_se_van_las_ultimas(self):
+        partidas = [self._partida(float(ppm)) for ppm in (9, 8, 7, 6, 5)]
+        self.assertEqual(trim_history(partidas, limit=3), partidas[:3])
+
+    def test_el_record_antiguo_se_conserva_al_final(self):
+        partidas = [self._partida(40.0) for _ in range(5)] + [self._partida(90.0)]
+        recortadas = trim_history(partidas, limit=3)
+        self.assertEqual([history_ppm(item) for item in recortadas], [40.0, 40.0, 90.0])
+
+    def test_cada_nivel_conserva_el_suyo(self):
+        partidas = [self._partida(40.0)] * 5 + [self._partida(20.0, "Dificil"), self._partida(90.0)]
+        recortadas = trim_history(partidas, limit=3)
+        self.assertEqual([history_ppm(item) for item in recortadas], [40.0, 20.0, 90.0])
+
+    def test_una_partida_cortada_no_ocupa_el_sitio_del_record(self):
+        partidas = [self._partida(40.0)] * 5 + [self._partida(240.0, completed=False)]
+        recortadas = trim_history(partidas, limit=3)
+        self.assertEqual([history_ppm(item) for item in recortadas], [40.0] * 3)
+
+
 class VarianteDeTildesTests(unittest.TestCase):
     """Valida la traduccion de la casilla al bloque de frases."""
 
@@ -511,6 +582,8 @@ class FrasesDelJuegoTests(unittest.TestCase):
             for caracter in texto:
                 with self.subTest(caracter=caracter, texto=texto):
                     self.assertTrue(is_typing_char(caracter))
+                    # Imprimible no basta: `±` y `°` lo son y no tienen tecla.
+                    self.assertIn(caracter, TECLAS_ESPANOL)
 
 
 if __name__ == "__main__":

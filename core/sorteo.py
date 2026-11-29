@@ -1,6 +1,6 @@
 """Sorteo de frases sin repeticion, como sacar cartas de una baraja.
 
-Antes cada frase se elegia al azar entre las cien del nivel, evitando solo la
+Antes cada frase se elegia al azar entre todas las del nivel, evitando solo la
 que acababa de salir. Con tres frases por partida, la paradoja del cumpleanos
 hacia que en tres o cuatro partidas lo normal fuera ver alguna repetida, y como
 el sorteo empezaba de cero en cada arranque, ni siquiera jugar mucho lo
@@ -8,8 +8,8 @@ arreglaba. Ahora una frase no vuelve a salir hasta que han salido todas las de
 su bloque: es una vuelta, y al acabarla empieza otra.
 
 Lo que ya ha salido se guarda por bloque (nivel y variante de tildes) como
-indices de la tupla de `core/frases.py`, no como texto: son cien numeros como
-mucho por bloque. Si se anaden o se quitan frases los indices se descuadran,
+indices de la tupla de `core/frases.py`, no como texto: son trescientos
+numeros como mucho por bloque. Si se anaden o se quitan frases los indices se descuadran,
 pero lo peor que pasa es que alguna se repita antes de tiempo en esa vuelta.
 
 Las frases completadas son otra baraja aparte, la de la casilla «Solo frases

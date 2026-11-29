@@ -20,19 +20,23 @@ from core.historial import (
     HISTORY_LIMIT,
     HISTORY_VIEW_LIMIT,
     UnreadableHistory,
+    complete_records,
     duration_label,
     history_ppm,
+    is_complete,
     mode_label,
     quarantine_history,
     read_history,
     record_from_result,
     save_history,
+    trim_history,
 )
 from core.metricas import (
     SessionResult,
     SessionTally,
     accuracy_percent,
     is_typing_char,
+    session_is_complete,
     words_per_minute,
 )
 from core.sorteo import (
@@ -48,11 +52,12 @@ from core.sorteo import (
 from ui import theme
 from ui.progreso import ProgressWindow
 from utils.logger_config import log_event, log_exception, log_warning
-from utils.paths import HISTORY_PATH, SETTINGS_PATH
+from utils.paths import APP_DIR, HISTORY_PATH, SETTINGS_PATH, can_write, resource_path
 from utils.readme import read_readme
 from utils.version import APP_VERSION
 
 APP_TITLE = "La Tecla Justa"
+ICON_FILE = "icono.ico"
 # La ventana da de si lo que pide la tabla del historial: siete columnas mas su
 # barra de desplazamiento en el panel derecho, que se lleva dos quintos del ancho.
 APP_SIZE = "1460x820"
@@ -84,6 +89,7 @@ class TypingGameApp(tk.Tk):
         self.title(f"{APP_TITLE} v{APP_VERSION}")
         self.geometry(APP_SIZE)
         self.minsize(1300, 740)
+        self._set_icon()
 
         self.history_path = HISTORY_PATH
         self.history_data, self.history_warning = self._load_history()
@@ -158,6 +164,27 @@ class TypingGameApp(tk.Tk):
             # Con `after` en vez de aqui mismo: el aviso es modal y la ventana
             # todavia no esta dibujada, asi que saldria sobre un hueco gris.
             self.after(0, self._warn_broken_history)
+        if not can_write(APP_DIR):
+            self.after(0, self._warn_read_only)
+
+    def _set_icon(self) -> None:
+        """Pone el icono del juego en esta ventana y en las que abra."""
+        icon = resource_path(ICON_FILE)
+        if icon is None:
+            return
+        try:
+            self.iconbitmap(default=str(icon))
+        except tk.TclError as exc:
+            log_warning("ICONO_NO_CARGADO", exc)
+
+    def _warn_read_only(self) -> None:
+        """Avisa de que en esta carpeta no se puede guardar nada."""
+        messagebox.showwarning(
+            APP_TITLE,
+            f"No se puede escribir en la carpeta del juego:\n{APP_DIR}\n\n"
+            "Puedes jugar, pero no se guardaran las partidas ni los ajustes. "
+            "Muevelo a una carpeta tuya, como Documentos.",
+        )
 
     def _load_history(self) -> tuple[list[dict], str]:
         """Carga el historial y aparta el fichero si no se puede leer.
@@ -443,9 +470,12 @@ class TypingGameApp(tk.Tk):
         ttk.Label(right, text="Historial", style="Section.TLabel").grid(row=0, column=0, sticky="w")
         ttk.Label(
             right,
-            text="Se guardan las ultimas veinte partidas en un fichero JSON local.",
+            text=(
+                f"Se ven las {HISTORY_VIEW_LIMIT} ultimas partidas y se guardan {HISTORY_LIMIT}. "
+                "Las marcadas con * se cortaron antes de acabar y no cuentan para records ni medias."
+            ),
             style="Info.TLabel",
-            wraplength=360,
+            wraplength=480,
             justify="left",
         ).grid(row=1, column=0, sticky="w", pady=(6, 10))
 
@@ -574,6 +604,7 @@ class TypingGameApp(tk.Tk):
             return
 
         for item in visible[:HISTORY_VIEW_LIMIT]:
+            mark = "" if is_complete(item) else " *"
             self.history_tree.insert(
                 "",
                 tk.END,
@@ -587,15 +618,18 @@ class TypingGameApp(tk.Tk):
                     # lo traen: un guion, que un 0 se leeria como que no
                     # completaste ninguna.
                     item.get("completed_phrases", "-"),
-                    duration_label(item),
+                    duration_label(item) + mark,
                 ),
             )
 
-        best = max(self.history_data, key=history_ppm)
-        resumen = (
-            f"Mejor ritmo guardado: {best.get('ppm', '0.0')} ppm en modo {mode_label(best)} "
-            f"el {best.get('timestamp', '-')}"
-        )
+        best = max(complete_records(self.history_data), key=history_ppm, default=None)
+        if best is None:
+            resumen = "Todavia no hay ninguna partida completa"
+        else:
+            resumen = (
+                f"Mejor ritmo guardado: {best.get('ppm', '0.0')} ppm en modo {mode_label(best)} "
+                f"el {best.get('timestamp', '-')}"
+            )
         # La tabla ensena veinte filas como mucho, pero el fichero guarda hasta
         # `HISTORY_LIMIT`: sin esta coletilla pareceria que lo demas se ha
         # perdido, cuando es justo lo que alimenta la ventana de progresion.
@@ -742,7 +776,12 @@ class TypingGameApp(tk.Tk):
                 self.after_cancel(job)
                 setattr(self, attribute, None)
 
-    def finish_session(self) -> None:
+    def finish_session(self, reached_end: bool = False) -> None:
+        """Termina la partida. `reached_end` solo si ha llegado a su final.
+
+        Escape y el boton `Finalizar` la cortan antes, y entonces se guarda como
+        incompleta: no cuenta para records ni medias.
+        """
         if not self.session_active:
             return
 
@@ -772,7 +811,7 @@ class TypingGameApp(tk.Tk):
             return
 
         self.finished_at = time.perf_counter()
-        result = self._build_result()
+        result = self._build_result(reached_end)
         self.last_result = result
         # La mejor marca se busca antes de guardar: despues, la partida nueva
         # estaria en la lista y se compararia consigo misma.
@@ -784,7 +823,7 @@ class TypingGameApp(tk.Tk):
 
         self.timer_var.set(f"Tiempo final: {result.duration_seconds:.1f} s")
         self.status_var.set(self._result_message(result, best))
-        if goal is not None:
+        if goal is not None and result.completed:
             record = record_from_result(result)
             self._show_goal_status(self._goal_message(record, goal), meets_goal(record, goal.ppm, goal.accuracy))
         self._update_metrics_from_result(result)
@@ -823,13 +862,14 @@ class TypingGameApp(tk.Tk):
     def _result_message(self, result: SessionResult, best: float | None) -> str:
         """Resumen de la partida, con el record y las teclas falladas si los hay."""
         parts = [
-            f"Partida finalizada. {result.ppm:.1f} ppm, {result.accuracy:.1f}% de precision, "
+            f"{'Partida finalizada' if result.completed else 'Partida incompleta, no cuenta para records ni medias'}. "
+            f"{result.ppm:.1f} ppm, {result.accuracy:.1f}% de precision, "
             f"{result.errors} errores en {result.keystrokes} pulsaciones y "
             f"{result.completed_phrases} frases completas."
         ]
         if self.pending_session:
             parts.append(self._pending_message())
-        if best is not None and result.ppm > best:
+        if result.completed and best is not None and result.ppm > best:
             variante = "con tildes" if result.accents else "sin tildes"
             parts.append(
                 f"Nuevo record en {result.mode} {result.level} {variante} (antes {best:.1f} ppm)."
@@ -867,6 +907,7 @@ class TypingGameApp(tk.Tk):
             pulsaciones=result.keystrokes,
             frases=result.completed_phrases,
             duracion=f"{result.duration_seconds:.1f}s",
+            completa="si" if result.completed else "no",
         )
 
     def delete_selected_record(self) -> None:
@@ -944,13 +985,15 @@ class TypingGameApp(tk.Tk):
 
     def show_progress(self) -> None:
         """Abre la ventana con la evolucion del historial guardado."""
-        if not self.history_data:
-            messagebox.showinfo(APP_TITLE, "Todavia no hay partidas de las que ver la progresion.")
+        records = complete_records(self.history_data)
+        if not records:
+            messagebox.showinfo(APP_TITLE, "Todavia no hay partidas completas de las que ver la progresion.")
             return
 
         # Se le pasa el historial entero, no lo que ensena la tabla: el sentido
-        # de la ventana es mirar mas atras de las veinte ultimas partidas.
-        ProgressWindow(self, self.history_data, SETTINGS_PATH)
+        # de la ventana es mirar mas atras de las veinte ultimas partidas. Las
+        # cortadas a medias se quedan fuera: falsearian las medias y la linea.
+        ProgressWindow(self, records, SETTINGS_PATH)
 
     def _set_new_phrase(self) -> None:
         """Saca la siguiente frase del bloque sin repetir ninguna de esta vuelta."""
@@ -1055,7 +1098,7 @@ class TypingGameApp(tk.Tk):
                 self._set_timer_style("Timer.TLabel")
             if remaining <= 0:
                 self.ui_job = None
-                self.finish_session()
+                self.finish_session(reached_end=True)
                 return
         else:
             self.timer_var.set(f"Crono: {elapsed:0.1f} s")
@@ -1111,7 +1154,7 @@ class TypingGameApp(tk.Tk):
         self.typed_chars = 0
 
         if self.mode_var.get() == "Frases" and self.phrases_done >= self.phrase_target:
-            self.finish_session()
+            self.finish_session(reached_end=True)
             return
 
         self._set_new_phrase()
@@ -1156,7 +1199,7 @@ class TypingGameApp(tk.Tk):
         self.metric_vars["errores"].set(str(self.tally.errors))
         self.metric_vars["pulsaciones"].set(str(self.tally.keystrokes))
 
-    def _build_result(self) -> SessionResult:
+    def _build_result(self, reached_end: bool) -> SessionResult:
         elapsed = max(0.1, self.finished_at - self.started_at)
         correct_chars = self.tally.correct_chars
 
@@ -1174,6 +1217,11 @@ class TypingGameApp(tk.Tk):
             timestamp=time.strftime("%d-%m-%Y %H:%M"),
             key_presses=dict(self.tally.key_presses),
             key_misses=dict(self.tally.key_misses),
+            completed=session_is_complete(
+                reached_end,
+                self.tally.completed_phrases,
+                timed=self.mode_var.get() == "Contrarreloj",
+            ),
         )
 
     def _update_metrics_from_result(self, result: SessionResult) -> None:
@@ -1187,7 +1235,7 @@ class TypingGameApp(tk.Tk):
         # `Limpiar tabla` de hace un rato pareceria que no se ha guardado.
         self.hidden_records = 0
         self.history_data.insert(0, record_from_result(result))
-        self.history_data = self.history_data[:HISTORY_LIMIT]
+        self.history_data = trim_history(self.history_data)
         try:
             save_history(self.history_path, self.history_data)
         except OSError as exc:

@@ -129,6 +129,20 @@ class SessionResult:
     timestamp: str
     key_presses: dict[str, int] = field(default_factory=dict)
     key_misses: dict[str, int] = field(default_factory=dict)
+    # `False` si la partida se corto antes de acabar: se guarda, pero no
+    # cuenta para records ni medias (ver `session_is_complete`).
+    completed: bool = True
+
+
+def session_is_complete(reached_end: bool, completed_phrases: int, timed: bool) -> bool:
+    """Indica si la partida cuenta para records y medias.
+
+    Una partida cortada no cuenta: dos letras rapidas y Escape daban 240 ppm, y
+    eso se quedaba como record. Llegar al final tampoco basta en el modo frases,
+    porque saltandolas todas con Tab se llega igual: hace falta haber escrito
+    alguna entera. El contrarreloj ya mide siempre el tiempo completo.
+    """
+    return reached_end and (timed or completed_phrases > 0)
 
 
 def accuracy_percent(keystrokes: int, correct_chars: int) -> float:

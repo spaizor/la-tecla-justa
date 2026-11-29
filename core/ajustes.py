@@ -48,7 +48,7 @@ def read_settings(path: Path) -> dict:
     """Lee los ajustes. Un fichero que falta o no se entiende da `{}`."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
 
