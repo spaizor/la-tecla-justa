@@ -20,6 +20,10 @@ from __future__ import annotations
 
 PHRASE_LEVELS = ("Facil", "Normal", "Dificil")
 PHRASE_VARIANTS = ("sin_tildes", "con_tildes")
+# Como se escribe cada nivel en pantalla. La clave va sin tilde porque es la que
+# se guarda en el historial y en los ajustes, y cambiarla dejaria fuera lo que
+# ya hay guardado.
+LEVEL_LABELS = {"Facil": "Fácil", "Normal": "Normal", "Dificil": "Difícil"}
 
 PHRASES: dict[str, dict[str, tuple[str, ...]]] = {
     "sin_tildes": {
@@ -1839,6 +1843,16 @@ PHRASES: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
 }
+
+
+def level_label(level: str) -> str:
+    """Nombre del nivel para mostrarlo: `Facil` se lee `Fácil`."""
+    return LEVEL_LABELS.get(level, level)
+
+
+def level_key(label: str) -> str:
+    """Clave del nivel a partir de lo que se lee en pantalla."""
+    return next((key for key, text in LEVEL_LABELS.items() if text == label), label)
 
 
 def phrase_variant(with_accents: bool) -> str:

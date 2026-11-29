@@ -6,6 +6,8 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
+from ui.ventana import px
+
 # Paleta. Los widgets clasicos (`tk.Text`, listas de los desplegables) no pasan
 # por ttk y se pintan a mano con estos mismos colores.
 BACKGROUND = "#0f1720"
@@ -44,7 +46,7 @@ def build_fonts() -> dict[str, tkfont.Font]:
         "phrase": tkfont.Font(family="Consolas", size=16),
         "timer": tkfont.Font(family="Segoe UI", size=15, weight="bold"),
         # Las cabeceras de la tabla van por debajo de `section`: con seis
-        # columnas en el panel, a 12 px «PRECISION» no cabe y sale cortada.
+        # columnas en el panel, a 12 puntos «PRECISIÓN» no cabe y sale cortada.
         "heading": tkfont.Font(family="Segoe UI", size=10, weight="bold"),
         "countdown": tkfont.Font(family="Segoe UI", size=64, weight="bold"),
     }
@@ -88,6 +90,13 @@ def apply_theme(root: tk.Tk, fonts: dict[str, tkfont.Font]) -> None:
         foreground=TEXT,
         font=fonts["section"],
     )
+    # La misma letra sobre la tarjeta de la frase, que tiene otro fondo.
+    style.configure(
+        "AccentSection.TLabel",
+        background=ACCENT,
+        foreground=TEXT,
+        font=fonts["section"],
+    )
     style.configure(
         "Info.TLabel",
         background=PANEL,
@@ -122,7 +131,7 @@ def apply_theme(root: tk.Tk, fonts: dict[str, tkfont.Font]) -> None:
     )
     style.configure(
         "TButton",
-        padding=(12, 7),
+        padding=px(12, 7),
         background=BLUE,
         foreground="#ffffff",
         borderwidth=0,
@@ -147,7 +156,8 @@ def apply_theme(root: tk.Tk, fonts: dict[str, tkfont.Font]) -> None:
         lightcolor=FIELD,
         darkcolor=FIELD,
         borderwidth=0,
-        padding=5,
+        arrowsize=px(12),
+        padding=px(5),
     )
     # Los desplegables son `readonly`, y en clam ese estado trae su propio gris
     # claro (#dcdad5) que se salta el `configure` de arriba: el texto claro sobre
@@ -184,8 +194,10 @@ def apply_theme(root: tk.Tk, fonts: dict[str, tkfont.Font]) -> None:
         darkcolor=FIELD,
         selectbackground=BLUE,
         selectforeground="#ffffff",
-        padding=4,
+        arrowsize=px(10),
+        padding=px(4),
     )
+    style.configure("TScrollbar", arrowsize=px(14))
     # La lista desplegable es un Listbox clasico, fuera del alcance de ttk.
     root.option_add("*TCombobox*Listbox.background", ACCENT)
     root.option_add("*TCombobox*Listbox.foreground", TEXT)
@@ -199,11 +211,11 @@ def apply_theme(root: tk.Tk, fonts: dict[str, tkfont.Font]) -> None:
         font=fonts["section"],
         indicatorbackground=FIELD,
         indicatorforeground="#ffffff",
-        indicatorsize=13,
+        indicatorsize=px(13),
         upperbordercolor=BORDER,
         lowerbordercolor=BORDER,
         focuscolor=PANEL,
-        padding=(0, 2),
+        padding=px(0, 2),
     )
     style.map(
         "Panel.TCheckbutton",
@@ -223,7 +235,7 @@ def apply_theme(root: tk.Tk, fonts: dict[str, tkfont.Font]) -> None:
         background="#101820",
         fieldbackground="#101820",
         foreground="#e6edf3",
-        rowheight=28,
+        rowheight=px(28),
         borderwidth=0,
     )
     style.map("Treeview", background=[("selected", BLUE)])

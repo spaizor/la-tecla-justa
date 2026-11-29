@@ -15,7 +15,7 @@ from tkinter import messagebox, scrolledtext, ttk
 
 from core.ajustes import Goal, goal_from_settings, read_settings, save_settings
 from core.estadisticas import key_label, key_totals, meets_goal, most_missed, previous_best, record_accuracy
-from core.frases import PHRASE_LEVELS, phrase_variant, phrases_for
+from core.frases import PHRASE_LEVELS, level_key, level_label, phrase_variant, phrases_for
 from core.historial import (
     HISTORY_LIMIT,
     HISTORY_VIEW_LIMIT,
@@ -51,6 +51,7 @@ from core.sorteo import (
 )
 from ui import theme
 from ui.progreso import ProgressWindow
+from ui.ventana import fit_window, load_scale, px, wrap_to_width
 from utils.logger_config import log_event, log_exception, log_warning
 from utils.paths import APP_DIR, HISTORY_PATH, SETTINGS_PATH, can_write, resource_path
 from utils.readme import read_readme
@@ -58,9 +59,18 @@ from utils.version import APP_VERSION
 
 APP_TITLE = "La Tecla Justa"
 ICON_FILE = "icono.ico"
-# La ventana da de si lo que pide la tabla del historial: siete columnas mas su
-# barra de desplazamiento en el panel derecho, que se lleva dos quintos del ancho.
-APP_SIZE = "1460x820"
+# Medidas al 100 % de escala. El minimo cabe en un portatil 1920x1080 al 150 %,
+# que son 1280x720 de los de aqui, menos la barra de tareas y la de titulo.
+APP_SIZE = (1460, 820)
+APP_MIN_SIZE = (1185, 580)
+# Alto de ventana por debajo del cual se pasa a la disposicion compacta.
+COMPACT_HEIGHT = 680
+README_SIZE = (820, 620)
+README_MIN_SIZE = (560, 360)
+# Tamano en puntos de la cuenta atras: el grande y el minimo al que se encoge si
+# la ventana es baja.
+COUNTDOWN_FONT_SIZE = 64
+COUNTDOWN_MIN_FONT_SIZE = 12
 COUNTDOWN_SECONDS = 3
 # Cuanto se queda el "YA!" en pantalla antes de dejar la frase despejada.
 COUNTDOWN_GO_MS = 400
@@ -75,7 +85,7 @@ MIN_PPM_SECONDS = 1.0
 ERROR_FLASH_MS = 240
 PHRASE_COUNTS = ("1", "3", "5", "10")
 DURATIONS = ("30", "60", "120")
-PHRASE_PLACEHOLDER = "Aqui aparecera la frase a escribir."
+PHRASE_PLACEHOLDER = "Aquí aparecerá la frase a escribir."
 # La cuenta atras cambia de color en cada paso: es lo que la hace visible sin
 # tener que mirarla fijamente. Cualquier numero fuera del mapa cae en el gris.
 COUNTDOWN_COLORS = {3: theme.TEXT_SOFT, 2: theme.PHRASE_FG, 1: theme.BLUE}
@@ -87,15 +97,15 @@ class TypingGameApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title(f"{APP_TITLE} v{APP_VERSION}")
-        self.geometry(APP_SIZE)
-        self.minsize(1300, 740)
+        load_scale(self)
+        fit_window(self, APP_SIZE, APP_MIN_SIZE)
         self._set_icon()
 
         self.history_path = HISTORY_PATH
         self.history_data, self.history_warning = self._load_history()
 
         self.mode_var = tk.StringVar(value="Frases")
-        self.level_var = tk.StringVar(value="Normal")
+        self.level_var = tk.StringVar(value=level_label("Normal"))
         self.accents_var = tk.BooleanVar(value=False)
         self.pending_var = tk.BooleanVar(value=False)
         self.phrase_count_var = tk.StringVar(value="3")
@@ -103,7 +113,7 @@ class TypingGameApp(tk.Tk):
         self.timer_var = tk.StringVar(value="Crono: listo")
         self.status_var = tk.StringVar(value="Pulsa 'Iniciar partida' o F5 para comenzar.")
         self.goal_status_var = tk.StringVar(value="")
-        self.summary_var = tk.StringVar(value="Sin partidas guardadas todavia.")
+        self.summary_var = tk.StringVar(value="Sin partidas guardadas todavía.")
         self.clear_button_var = tk.StringVar(value="Limpiar tabla")
         # Partidas ocultas al final de la tabla. La aplicacion NUNCA borra el
         # JSON: `Limpiar tabla` solo despeja lo que se ve, y `history_data`
@@ -182,8 +192,8 @@ class TypingGameApp(tk.Tk):
         messagebox.showwarning(
             APP_TITLE,
             f"No se puede escribir en la carpeta del juego:\n{APP_DIR}\n\n"
-            "Puedes jugar, pero no se guardaran las partidas ni los ajustes. "
-            "Muevelo a una carpeta tuya, como Documentos.",
+            "Puedes jugar, pero no se guardarán las partidas ni los ajustes. "
+            "Muévelo a una carpeta tuya, como Documentos.",
         )
 
     def _load_history(self) -> tuple[list[dict], str]:
@@ -204,8 +214,8 @@ class TypingGameApp(tk.Tk):
                 return [], (
                     "El historial de partidas no se ha podido leer y tampoco se ha podido "
                     f"apartar una copia:\n{self.history_path}\n\n"
-                    "El juego arranca sin historial, pero la proxima partida que termines "
-                    "va a sobrescribir el fichero. Sacalo de la carpeta si quieres conservarlo."
+                    "El juego arranca sin historial, pero la próxima partida que termines "
+                    "va a sobrescribir el fichero. Sácalo de la carpeta si quieres conservarlo."
                 )
             return [], (
                 "El historial de partidas no se ha podido leer y se empieza de cero.\n\n"
@@ -232,34 +242,37 @@ class TypingGameApp(tk.Tk):
         messagebox.showerror(APP_TITLE, f"Error inesperado:\n{exc_value}")
 
     def _build_ui(self) -> None:
-        root = ttk.Frame(self, padding=16, style="Root.TFrame")
+        root = ttk.Frame(self, padding=px(16), style="Root.TFrame")
         root.pack(fill="both", expand=True)
-        root.grid_columnconfigure(0, weight=3)
-        root.grid_columnconfigure(1, weight=2)
+        # Lo que sobra o falta de ancho es para el panel de la frase, que se
+        # adapta partiendo lineas. El del historial se queda en lo que pide su
+        # tabla: si encogiera, se cortarian las columnas.
+        root.grid_columnconfigure(0, weight=1)
         root.grid_rowconfigure(1, weight=1)
 
         header = ttk.Frame(root, style="Root.TFrame")
-        header.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+        header.grid(row=0, column=0, columnspan=2, sticky="ew", pady=px(0, 12))
         header.grid_columnconfigure(0, weight=1)
 
         ttk.Label(header, text=APP_TITLE, style="Title.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Label(
+        self.subtitle_label = ttk.Label(
             header,
-            text="Practica con frases y contrarreloj, revisa tus metricas y guarda el historial local.",
+            text="Practica con frases y contrarreloj, revisa tus métricas y guarda el historial local.",
             style="Subtitle.TLabel",
-        ).grid(row=1, column=0, sticky="w", pady=(4, 0))
+        )
+        self.subtitle_label.grid(row=1, column=0, sticky="w", pady=px(4, 0))
 
         version_label = ttk.Label(
             header,
-            text=f"Version {APP_VERSION}",
+            text=f"Versión {APP_VERSION}",
             style="Version.TLabel",
             cursor="hand2",
         )
         version_label.grid(row=0, column=1, sticky="e")
         version_label.bind("<Button-1>", lambda _event: self.show_readme())
 
-        left = ttk.Frame(root, padding=14, style="Panel.TFrame")
-        left.grid(row=1, column=0, sticky="nsew", padx=(0, 8))
+        left = ttk.Frame(root, padding=px(14), style="Panel.TFrame")
+        left.grid(row=1, column=0, sticky="nsew", padx=px(0, 8))
         left.grid_columnconfigure(0, weight=1)
         # Sin caja de escritura debajo, el hueco sobrante es de la frase: la
         # tarjeta que la contiene es la que crece.
@@ -278,22 +291,22 @@ class TypingGameApp(tk.Tk):
             state="readonly",
             width=16,
         )
-        self.mode_combo.grid(row=0, column=1, sticky="ew", padx=(8, 18))
+        self.mode_combo.grid(row=0, column=1, sticky="ew", padx=px(8, 18))
         self.mode_combo.bind("<<ComboboxSelected>>", self._on_mode_change)
 
         ttk.Label(controls, text="Dificultad", style="Section.TLabel").grid(row=0, column=2, sticky="w")
         self.level_combo = ttk.Combobox(
             controls,
             textvariable=self.level_var,
-            values=PHRASE_LEVELS,
+            values=[level_label(level) for level in PHRASE_LEVELS],
             state="readonly",
             width=14,
         )
-        self.level_combo.grid(row=0, column=3, sticky="ew", padx=(8, 0))
+        self.level_combo.grid(row=0, column=3, sticky="ew", padx=px(8, 0))
         self.level_combo.bind("<<ComboboxSelected>>", self._on_phrase_source_change)
 
         ttk.Label(controls, text="Frases", style="Section.TLabel").grid(
-            row=1, column=0, sticky="w", pady=(10, 0)
+            row=1, column=0, sticky="w", pady=px(10, 0)
         )
         self.phrase_count_combo = ttk.Combobox(
             controls,
@@ -302,10 +315,10 @@ class TypingGameApp(tk.Tk):
             state="readonly",
             width=16,
         )
-        self.phrase_count_combo.grid(row=1, column=1, sticky="ew", padx=(8, 18), pady=(10, 0))
+        self.phrase_count_combo.grid(row=1, column=1, sticky="ew", padx=px(8, 18), pady=px(10, 0))
 
-        ttk.Label(controls, text="Duracion", style="Section.TLabel").grid(
-            row=1, column=2, sticky="w", pady=(10, 0)
+        ttk.Label(controls, text="Duración", style="Section.TLabel").grid(
+            row=1, column=2, sticky="w", pady=px(10, 0)
         )
         self.duration_combo = ttk.Combobox(
             controls,
@@ -314,7 +327,7 @@ class TypingGameApp(tk.Tk):
             state="readonly",
             width=14,
         )
-        self.duration_combo.grid(row=1, column=3, sticky="ew", padx=(8, 0), pady=(10, 0))
+        self.duration_combo.grid(row=1, column=3, sticky="ew", padx=px(8, 0), pady=px(10, 0))
 
         self.accents_check = ttk.Checkbutton(
             controls,
@@ -323,7 +336,7 @@ class TypingGameApp(tk.Tk):
             style="Panel.TCheckbutton",
             command=self._on_phrase_source_change,
         )
-        self.accents_check.grid(row=2, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        self.accents_check.grid(row=2, column=0, columnspan=2, sticky="w", pady=px(12, 0))
 
         self.pending_check = ttk.Checkbutton(
             controls,
@@ -332,10 +345,10 @@ class TypingGameApp(tk.Tk):
             style="Panel.TCheckbutton",
             command=self._on_phrase_source_change,
         )
-        self.pending_check.grid(row=2, column=2, columnspan=2, sticky="w", pady=(12, 0))
+        self.pending_check.grid(row=2, column=2, columnspan=2, sticky="w", pady=px(12, 0))
 
         buttons = ttk.Frame(left, style="Panel.TFrame")
-        buttons.grid(row=1, column=0, sticky="ew", pady=(14, 12))
+        buttons.grid(row=1, column=0, sticky="ew", pady=px(14, 12))
         buttons.grid_columnconfigure(2, weight=1)
 
         self.start_button = ttk.Button(buttons, text="Iniciar partida", command=self.start_session)
@@ -348,7 +361,7 @@ class TypingGameApp(tk.Tk):
             command=self.finish_session,
             state="disabled",
         )
-        self.finish_button.grid(row=0, column=1, sticky="w", padx=(8, 0))
+        self.finish_button.grid(row=0, column=1, sticky="w", padx=px(8, 0))
 
         self.timer_label = ttk.Label(buttons, textvariable=self.timer_var, style="Timer.TLabel")
         self.timer_label.grid(row=0, column=2, sticky="e")
@@ -356,7 +369,7 @@ class TypingGameApp(tk.Tk):
         # La frase es la zona de escritura: no hay caja aparte que repita en
         # blanco lo que la frase ya pinta en verde. Se escribe mirando a un
         # unico sitio y el cursor avanza sobre el texto que estas leyendo.
-        phrase_card = ttk.Frame(left, padding=12, style="Accent.TFrame")
+        phrase_card = ttk.Frame(left, padding=px(12), style="Accent.TFrame")
         phrase_card.grid(row=2, column=0, sticky="nsew")
         phrase_card.grid_columnconfigure(0, weight=1)
         # La frase queda centrada en la tarjeta: el hueco de arriba y el de
@@ -364,29 +377,28 @@ class TypingGameApp(tk.Tk):
         phrase_card.grid_rowconfigure(1, weight=1)
         phrase_card.grid_rowconfigure(3, weight=1)
 
-        ttk.Label(phrase_card, text="Frase actual", style="Section.TLabel").grid(row=0, column=0, sticky="w")
+        self.phrase_title = ttk.Label(phrase_card, text="Frase actual", style="AccentSection.TLabel")
+        self.phrase_title.grid(row=0, column=0, sticky="w")
         ttk.Frame(phrase_card, style="Accent.TFrame").grid(row=1, column=0, sticky="nsew")
 
         self.phrase_text = tk.Text(
             phrase_card,
             height=3,
-            # El ancho declarado es el que reparte los dos paneles, porque es
-            # lo mas ancho que pide el de la izquierda. Con las ochenta
-            # columnas de serie, a 16 puntos, la frase se comia el ancho de la
-            # tabla del historial y le cortaba las ultimas columnas.
-            width=56,
+            # Es lo que pide como minimo, no lo que ocupa: se estira con su
+            # panel. A 40 columnas, la frase mas larga entra en tres lineas.
+            width=40,
             wrap="word",
             bg=theme.PHRASE_BG,
             fg=theme.PHRASE_FG,
             relief="flat",
-            padx=12,
-            pady=10,
+            padx=px(12),
+            pady=px(10),
             font=self.fonts["phrase"],
             cursor="arrow",
             highlightthickness=0,
             state="disabled",
         )
-        self.phrase_text.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        self.phrase_text.grid(row=2, column=0, sticky="ew", pady=px(8, 0))
         # El orden importa: la ultima marca configurada tiene prioridad, y el
         # destello de error tiene que ganarle al cursor de posicion.
         self.phrase_text.tag_configure("ok", foreground=theme.OK_GREEN)
@@ -418,7 +430,7 @@ class TypingGameApp(tk.Tk):
         # la frase, que es lo que estas leyendo. Se coloca con `place` al vuelo
         # y se retira sola, asi que no descuadra nada cuando no esta.
         self.countdown_area = ttk.Frame(phrase_card, style="Accent.TFrame")
-        self.countdown_area.grid(row=3, column=0, sticky="nsew", pady=(6, 0))
+        self.countdown_area.grid(row=3, column=0, sticky="nsew", pady=px(6, 0))
 
         self.countdown_label = tk.Label(
             self.countdown_area,
@@ -429,55 +441,59 @@ class TypingGameApp(tk.Tk):
         )
 
         status_box = ttk.Frame(left, style="Panel.TFrame")
-        status_box.grid(row=3, column=0, sticky="sw", pady=(10, 0))
-        ttk.Label(status_box, textvariable=self.status_var, style="Info.TLabel", wraplength=620, justify="left").grid(
-            row=0, column=0, sticky="w"
-        )
+        status_box.grid(row=3, column=0, sticky="sew", pady=px(10, 0))
+        status_box.grid_columnconfigure(0, weight=1)
+        status_label = ttk.Label(status_box, textvariable=self.status_var, style="Info.TLabel", justify="left")
+        status_label.grid(row=0, column=0, sticky="ew")
+        wrap_to_width(status_label)
         # El objetivo va en su propia linea y no dentro del estado: una etiqueta
         # tiene un solo color, y cumplido tiene que destacar. Sin objetivo que
         # contar se retira con `grid_remove` para no dejar un hueco en blanco.
         self.goal_label = ttk.Label(status_box, textvariable=self.goal_status_var, style="Info.TLabel")
-        self.goal_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
+        self.goal_label.grid(row=1, column=0, sticky="w", pady=px(4, 0))
         self.goal_label.grid_remove()
 
         metrics = ttk.Frame(left, style="Panel.TFrame")
-        metrics.grid(row=4, column=0, sticky="ew", pady=(14, 0))
+        metrics.grid(row=4, column=0, sticky="ew", pady=px(14, 0))
         for column in range(4):
             metrics.grid_columnconfigure(column, weight=1)
 
         metric_defs = [
             ("ppm", "PPM"),
-            ("precision", "Precision"),
+            ("precision", "Precisión"),
             ("errores", "Errores"),
             ("pulsaciones", "Pulsaciones"),
         ]
+        self.metric_values: list[ttk.Label] = []
         for index, (key, title) in enumerate(metric_defs):
-            card = ttk.Frame(metrics, padding=10, style="Metric.TFrame")
-            card.grid(row=0, column=index, sticky="ew", padx=(0 if index == 0 else 8, 0))
+            card = ttk.Frame(metrics, padding=px(10), style="Metric.TFrame")
+            card.grid(row=0, column=index, sticky="ew", padx=px(0 if index == 0 else 8, 0))
             ttk.Label(card, text=title, style="MetricTitle.TLabel").grid(row=0, column=0, sticky="w")
-            ttk.Label(card, textvariable=self.metric_vars[key], style="MetricValue.TLabel").grid(
-                row=1,
-                column=0,
-                sticky="w",
-                pady=(6, 0),
-            )
+            card.grid_columnconfigure(1, weight=1)
+            value_label = ttk.Label(card, textvariable=self.metric_vars[key], style="MetricValue.TLabel")
+            self.metric_values.append(value_label)
+        self.compact = False
+        self._place_metric_values()
+        root.bind("<Configure>", self._on_resize)
 
-        right = ttk.Frame(root, padding=14, style="Panel.TFrame")
-        right.grid(row=1, column=1, sticky="nsew", padx=(8, 0))
+        right = ttk.Frame(root, padding=px(14), style="Panel.TFrame")
+        right.grid(row=1, column=1, sticky="nsew", padx=px(8, 0))
         right.grid_columnconfigure(0, weight=1)
         right.grid_rowconfigure(2, weight=1)
 
         ttk.Label(right, text="Historial", style="Section.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Label(
+        history_note = ttk.Label(
             right,
             text=(
-                f"Se ven las {HISTORY_VIEW_LIMIT} ultimas partidas y se guardan {HISTORY_LIMIT}. "
-                "Las marcadas con * se cortaron antes de acabar y no cuentan para records ni medias."
+                f"Se ven las {HISTORY_VIEW_LIMIT} últimas partidas y se guardan {HISTORY_LIMIT}. "
+                "Las marcadas con * se cortaron antes de acabar y no cuentan para récords ni medias."
             ),
             style="Info.TLabel",
-            wraplength=480,
+            wraplength=px(360),
             justify="left",
-        ).grid(row=1, column=0, sticky="w", pady=(6, 10))
+        )
+        history_note.grid(row=1, column=0, sticky="ew", pady=px(6, 10))
+        wrap_to_width(history_note)
 
         history_frame = ttk.Frame(right, style="Accent.TFrame")
         history_frame.grid(row=2, column=0, sticky="nsew")
@@ -485,64 +501,95 @@ class TypingGameApp(tk.Tk):
         history_frame.grid_rowconfigure(0, weight=1)
 
         columns = ("fecha", "modo", "ppm", "precision", "errores", "frases", "tiempo")
-        self.history_tree = ttk.Treeview(history_frame, columns=columns, show="headings", height=14)
+        self.history_tree = ttk.Treeview(history_frame, columns=columns, show="headings", height=6)
         self.history_tree.grid(row=0, column=0, sticky="nsew")
 
         # La fecha lleva dia y hora y es la que manda en el ancho; el resto son
         # numeros cortos y ahi lo que manda es el encabezado, mas largo que el
         # valor. Suman menos que el panel para que quepan sin cortarse.
         headings = [
-            ("fecha", 113),
-            ("modo", 103),
-            ("ppm", 44),
-            ("precision", 78),
-            ("errores", 66),
-            ("frases", 56),
-            ("tiempo", 60),
+            ("fecha", "FECHA", 113),
+            ("modo", "MODO", 103),
+            ("ppm", "PPM", 44),
+            ("precision", "PRECISIÓN", 80),
+            ("errores", "ERRORES", 68),
+            ("frases", "FRASES", 58),
+            ("tiempo", "TIEMPO", 62),
         ]
-        for name, width in headings:
-            self.history_tree.heading(name, text=name.upper())
-            self.history_tree.column(name, width=width, minwidth=50, anchor="center", stretch=True)
+        for name, title, width in headings:
+            self.history_tree.heading(name, text=title)
+            self.history_tree.column(name, width=px(width), minwidth=px(44), anchor="center", stretch=True)
 
         scroll_y = ttk.Scrollbar(history_frame, orient="vertical", command=self.history_tree.yview)
         scroll_y.grid(row=0, column=1, sticky="ns")
         self.history_tree.configure(yscrollcommand=scroll_y.set)
 
         footer = ttk.Frame(right, style="Panel.TFrame")
-        footer.grid(row=3, column=0, sticky="ew", pady=(12, 0))
+        footer.grid(row=3, column=0, sticky="ew", pady=px(12, 0))
         footer.grid_columnconfigure(0, weight=1)
 
-        ttk.Label(footer, textvariable=self.summary_var, style="Info.TLabel", wraplength=360, justify="left").grid(
-            row=0,
-            column=0,
-            sticky="w",
+        summary_label = ttk.Label(
+            footer,
+            textvariable=self.summary_var,
+            style="Info.TLabel",
+            wraplength=px(360),
+            justify="left",
         )
+        summary_label.grid(row=0, column=0, sticky="ew")
+        wrap_to_width(summary_label)
         buttons = ttk.Frame(footer, style="Panel.TFrame")
-        buttons.grid(row=1, column=0, sticky="w", pady=(10, 0))
-        ttk.Button(buttons, text="Ver progresion", command=self.show_progress).grid(row=0, column=0)
+        buttons.grid(row=1, column=0, sticky="w", pady=px(10, 0))
+        ttk.Button(buttons, text="Ver progresión", command=self.show_progress).grid(row=0, column=0)
         ttk.Button(buttons, text="Borrar partida", style="Secondary.TButton", command=self.delete_selected_record).grid(
             row=0,
             column=1,
-            padx=(10, 0),
+            padx=px(10, 0),
         )
         ttk.Button(
             buttons,
             textvariable=self.clear_button_var,
             style="Secondary.TButton",
             command=self.toggle_history_view,
-        ).grid(row=0, column=2, padx=(10, 0))
+        ).grid(row=0, column=2, padx=px(10, 0))
+
+    def _on_resize(self, event: tk.Event) -> None:
+        """Entra o sale de la disposicion compacta segun el alto de la ventana.
+
+        En una pantalla baja, lo que no es jugar se recoge para que la frase no
+        se quede sin sitio: es lo unico del panel que cede alto, y sin esto un
+        resumen largo la hacia desaparecer.
+        """
+        compact = event.height < px(COMPACT_HEIGHT)
+        if compact == self.compact:
+            return
+        self.compact = compact
+        if compact:
+            self.subtitle_label.grid_remove()
+            self.phrase_title.grid_remove()
+        else:
+            self.subtitle_label.grid()
+            self.phrase_title.grid()
+        self._place_metric_values()
+
+    def _place_metric_values(self) -> None:
+        """Pone cada valor debajo de su titulo, o a su lado y menor en compacto."""
+        self.fonts["metric_value"].configure(size=14 if self.compact else 18)
+        for label in self.metric_values:
+            if self.compact:
+                label.grid(row=0, column=1, sticky="e", pady=0)
+            else:
+                label.grid(row=1, column=0, sticky="w", pady=px(6, 0))
 
     def show_readme(self) -> None:
         """Abre la descripcion del juego y su historial de versiones."""
         popup = tk.Toplevel(self)
         popup.title(f"{APP_TITLE} {APP_VERSION} - README")
-        popup.geometry("820x620")
-        popup.minsize(680, 480)
+        fit_window(popup, README_SIZE, README_MIN_SIZE)
         popup.configure(bg=theme.BACKGROUND)
         popup.transient(self)
         popup.grab_set()
 
-        root = ttk.Frame(popup, padding=14, style="Root.TFrame")
+        root = ttk.Frame(popup, padding=px(14), style="Root.TFrame")
         root.pack(fill="both", expand=True)
 
         text_area = scrolledtext.ScrolledText(
@@ -555,15 +602,15 @@ class TypingGameApp(tk.Tk):
             selectforeground="#ffffff",
             relief="flat",
             borderwidth=0,
-            padx=16,
-            pady=16,
+            padx=px(16),
+            pady=px(16),
             font=("Consolas", 10),
         )
         text_area.pack(fill="both", expand=True)
         text_area.insert("1.0", read_readme())
         text_area.configure(state="disabled")
 
-        ttk.Button(root, text="Cerrar", command=popup.destroy).pack(anchor="e", pady=(10, 0))
+        ttk.Button(root, text="Cerrar", command=popup.destroy).pack(anchor="e", pady=px(10, 0))
 
     def _bind_shortcuts(self) -> None:
         self.bind("<F5>", self._on_shortcut_start)
@@ -600,7 +647,7 @@ class TypingGameApp(tk.Tk):
                     "pulsa 'Mostrar historial' para volver a verlas."
                 )
             else:
-                self.summary_var.set("Sin partidas guardadas todavia.")
+                self.summary_var.set("Sin partidas guardadas todavía.")
             return
 
         for item in visible[:HISTORY_VIEW_LIMIT]:
@@ -624,7 +671,7 @@ class TypingGameApp(tk.Tk):
 
         best = max(complete_records(self.history_data), key=history_ppm, default=None)
         if best is None:
-            resumen = "Todavia no hay ninguna partida completa"
+            resumen = "Todavía no hay ninguna partida completa"
         else:
             resumen = (
                 f"Mejor ritmo guardado: {best.get('ppm', '0.0')} ppm en modo {mode_label(best)} "
@@ -634,8 +681,12 @@ class TypingGameApp(tk.Tk):
         # `HISTORY_LIMIT`: sin esta coletilla pareceria que lo demas se ha
         # perdido, cuando es justo lo que alimenta la ventana de progresion.
         if len(self.history_data) > HISTORY_VIEW_LIMIT:
-            resumen += f" ({len(self.history_data)} partidas guardadas, se listan las {HISTORY_VIEW_LIMIT} ultimas)"
+            resumen += f" ({len(self.history_data)} partidas guardadas, se listan las {HISTORY_VIEW_LIMIT} últimas)"
         self.summary_var.set(resumen)
+
+    def _level(self) -> str:
+        """Clave del nivel elegido. El desplegable lo ensena con su tilde."""
+        return level_key(self.level_var.get())
 
     def _on_mode_change(self, _event: tk.Event | None = None) -> None:
         self._update_mode_state()
@@ -679,7 +730,7 @@ class TypingGameApp(tk.Tk):
         return "break"
 
     def _block_paste(self, _event: tk.Event) -> str:
-        self.status_var.set("Pegar esta desactivado: la frase hay que escribirla.")
+        self.status_var.set("Pegar está desactivado: la frase hay que escribirla.")
         return "break"
 
     def _on_phrase_click(self, _event: tk.Event) -> str:
@@ -730,7 +781,7 @@ class TypingGameApp(tk.Tk):
         self._update_mode_state()
 
         self._show_goal_status("")
-        self.status_var.set("Preparate: la frase ya esta en pantalla.")
+        self.status_var.set("Prepárate: la frase ya está en pantalla.")
         self._run_countdown(COUNTDOWN_SECONDS)
 
     def _run_countdown(self, remaining: int) -> None:
@@ -744,19 +795,24 @@ class TypingGameApp(tk.Tk):
             return
 
         self.countdown_job = None
-        self._show_countdown("YA!", theme.OK_GREEN)
+        self._show_countdown("¡YA!", theme.OK_GREEN)
         self.countdown_clear_job = self.after(COUNTDOWN_GO_MS, self._hide_countdown)
         self.phrase_text.focus_set()
 
         if self.mode_var.get() == "Contrarreloj":
             self.timer_var.set(f"Tiempo: {self.duration_limit} s")
-            self.status_var.set("Ya! El tiempo empieza con tu primera pulsacion.")
+            self.status_var.set("¡Ya! El tiempo empieza con tu primera pulsación.")
         else:
             self.timer_var.set("Crono: esperando primera tecla")
-            self.status_var.set(f"Ya! Frase 1 de {self.phrase_target}.")
+            self.status_var.set(f"¡Ya! Frase 1 de {self.phrase_target}.")
 
     def _show_countdown(self, text: str, color: str) -> None:
         """Saca el numero de la cuenta atras en el hueco de debajo de la frase."""
+        # El hueco mengua con la ventana: sin esto, en una pantalla baja el
+        # numero saldria cortado por arriba y por abajo.
+        room = int(self.countdown_area.winfo_height() / px(96) * 72 * 0.6)
+        size = max(COUNTDOWN_MIN_FONT_SIZE, min(COUNTDOWN_FONT_SIZE, room))
+        self.fonts["countdown"].configure(size=size)
         self.countdown_label.configure(text=text, fg=color)
         self.countdown_label.place(relx=0.5, rely=0.5, anchor="center")
 
@@ -832,12 +888,12 @@ class TypingGameApp(tk.Tk):
 
     def _pending_message(self) -> str:
         """Cuantas frases van completadas en el bloque elegido, para el estado."""
-        level = self.level_var.get()
+        level = self._level()
         accents = self.accents_var.get()
         pool = phrases_for(level, accents)
         done = done_count(self.done_phrases.get(deck_key(level, phrase_variant(accents)), frozenset()), len(pool))
         variante = "con tildes" if accents else "sin tildes"
-        return f"Completadas en {level} {variante}: {done}/{len(pool)}."
+        return f"Completadas en {level_label(level)} {variante}: {done}/{len(pool)}."
 
     def _announce_completed_block(self) -> None:
         """Avisa de que se ha completado un bloque entero. Ya se ha reiniciado."""
@@ -862,8 +918,8 @@ class TypingGameApp(tk.Tk):
     def _result_message(self, result: SessionResult, best: float | None) -> str:
         """Resumen de la partida, con el record y las teclas falladas si los hay."""
         parts = [
-            f"{'Partida finalizada' if result.completed else 'Partida incompleta, no cuenta para records ni medias'}. "
-            f"{result.ppm:.1f} ppm, {result.accuracy:.1f}% de precision, "
+            f"{'Partida finalizada' if result.completed else 'Partida incompleta, no cuenta para récords ni medias'}. "
+            f"{result.ppm:.1f} ppm, {result.accuracy:.1f}% de precisión, "
             f"{result.errors} errores en {result.keystrokes} pulsaciones y "
             f"{result.completed_phrases} frases completas."
         ]
@@ -872,13 +928,13 @@ class TypingGameApp(tk.Tk):
         if result.completed and best is not None and result.ppm > best:
             variante = "con tildes" if result.accents else "sin tildes"
             parts.append(
-                f"Nuevo record en {result.mode} {result.level} {variante} (antes {best:.1f} ppm)."
+                f"Nuevo récord en {result.mode} {level_label(result.level)} {variante} (antes {best:.1f} ppm)."
             )
 
         missed = most_missed(key_totals([record_from_result(result)]))
         if missed:
             teclas = ", ".join(f"{key_label(item.key)} ({item.misses} de {item.presses})" for item in missed)
-            parts.append(f"Teclas mas falladas: {teclas}.")
+            parts.append(f"Teclas más falladas: {teclas}.")
         return " ".join(parts)
 
     @staticmethod
@@ -891,7 +947,7 @@ class TypingGameApp(tk.Tk):
         if history_ppm(record) < goal.ppm:
             lacking.append("ritmo")
         if record_accuracy(record) < goal.accuracy:
-            lacking.append("precision")
+            lacking.append("precisión")
         return f"Objetivo sin cumplir ({goal_text}): falta {' y '.join(lacking)}."
 
     def _log_result(self, result: SessionResult) -> None:
@@ -930,7 +986,7 @@ class TypingGameApp(tk.Tk):
         record = self.history_data[index]
         confirm = messagebox.askyesno(
             APP_TITLE,
-            f"Quieres borrar la partida de {record.get('timestamp', '-')} "
+            f"¿Quieres borrar la partida de {record.get('timestamp', '-')} "
             f"en modo {mode_label(record)}?",
         )
         if not confirm:
@@ -971,8 +1027,8 @@ class TypingGameApp(tk.Tk):
         # de `Borrar partida` y conviene dejar claro cual de los dos es cual.
         confirm = messagebox.askyesno(
             APP_TITLE,
-            f"Quitar de la tabla las {len(self._visible_history())} partidas que se ven?\n\n"
-            "No se borra nada: el fichero del historial se queda como esta y "
+            f"¿Quitar de la tabla las {len(self._visible_history())} partidas que se ven?\n\n"
+            "No se borra nada: el fichero del historial se queda como está y "
             "puedes volver a mostrarlo con el mismo boton.",
             icon=messagebox.QUESTION,
         )
@@ -987,7 +1043,7 @@ class TypingGameApp(tk.Tk):
         """Abre la ventana con la evolucion del historial guardado."""
         records = complete_records(self.history_data)
         if not records:
-            messagebox.showinfo(APP_TITLE, "Todavia no hay partidas completas de las que ver la progresion.")
+            messagebox.showinfo(APP_TITLE, "Todavía no hay partidas completas de las que ver la progresión.")
             return
 
         # Se le pasa el historial entero, no lo que ensena la tabla: el sentido
@@ -997,7 +1053,7 @@ class TypingGameApp(tk.Tk):
 
     def _set_new_phrase(self) -> None:
         """Saca la siguiente frase del bloque sin repetir ninguna de esta vuelta."""
-        level = self.level_var.get()
+        level = self._level()
         accents = self.accents_var.get()
         pool = phrases_for(level, accents)
         key = deck_key(level, phrase_variant(accents))
@@ -1011,7 +1067,7 @@ class TypingGameApp(tk.Tk):
 
     def _mark_phrase_done(self) -> None:
         """Apunta como completada la frase recien terminada sin ningun error."""
-        level = self.level_var.get()
+        level = self._level()
         accents = self.accents_var.get()
         pool = phrases_for(level, accents)
         key = deck_key(level, phrase_variant(accents))
@@ -1020,7 +1076,7 @@ class TypingGameApp(tk.Tk):
         )
         if finished:
             variante = "con tildes" if accents else "sin tildes"
-            self.completed_block = f"{level} {variante}"
+            self.completed_block = f"{level_label(level)} {variante}"
             log_event("BLOQUE_COMPLETADO", nivel=level, tildes="si" if accents else "no")
 
     def _save_seen_phrases(self) -> None:
@@ -1205,7 +1261,7 @@ class TypingGameApp(tk.Tk):
 
         return SessionResult(
             mode=self.mode_var.get(),
-            level=self.level_var.get(),
+            level=self._level(),
             accents=self.accents_var.get(),
             duration_seconds=elapsed,
             keystrokes=self.tally.keystrokes,

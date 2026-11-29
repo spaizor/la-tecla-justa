@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 
+from core.frases import PHRASE_LEVELS, level_key
 from core.historial import history_ppm, is_complete, mode_label
 from core.metricas import key_for
 
@@ -44,8 +45,12 @@ def record_accuracy(record: dict) -> float:
 
 
 def record_level(record: dict) -> str:
-    """Dificultad de la partida, o `-` si el registro no la trae."""
-    level = str(record.get("level", "")).strip()
+    """Clave de la dificultad de la partida, o `-` si el registro no la trae.
+
+    Pasa por `level_key` porque hay registros antiguos con el nombre escrito con
+    tilde, y si no saldrian como otro nivel.
+    """
+    level = level_key(str(record.get("level", "")).strip())
     return level or "-"
 
 
@@ -81,7 +86,7 @@ def available_levels(records: list[dict]) -> list[str]:
     El orden no es alfabetico: `Dificil, Facil, Normal` no dice nada. Los
     niveles que no reconoce van detras, por si el JSON trae algo a mano.
     """
-    order = {"Facil": 0, "Fácil": 0, "Normal": 1, "Dificil": 2, "Difícil": 2}
+    order = {level: index for index, level in enumerate(PHRASE_LEVELS)}
     levels = {record_level(item) for item in records if record_level(item) != "-"}
     return sorted(levels, key=lambda level: (order.get(level, 99), level))
 

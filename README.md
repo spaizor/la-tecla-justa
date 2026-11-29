@@ -69,8 +69,9 @@ Todavía no hay una versión publicada con el `.exe`. De momento se ejecuta desd
 ## Requisitos
 
 - Windows 10 u 11.
-- Una pantalla de **1600 x 900** o mayor: la ventana se abre a 1460 x 820 y no se puede encoger
-  por debajo de 1300 x 740 (ver [Limitaciones conocidas](#limitaciones-conocidas)).
+- Una pantalla de **1280 x 720** o mayor, contando el escalado de Windows: un portátil de
+  1920 x 1080 al 150 % equivale justo a eso. La ventana se ajusta a la pantalla al abrirse, y si es más
+  pequeña se reduce todo para que quepa.
 - Teclado en **español**, para la ñ y las tildes.
 - Para ejecutarlo desde el código: **Python 3.13** (con Tkinter, que viene en el instalador de
   python.org).
@@ -120,8 +121,8 @@ programa (junto a `main.py` o al `.exe`):
 
 ## Limitaciones conocidas
 
-- **La ventana es grande**: no se puede encoger por debajo de 1300 x 740, así que en una
-  pantalla de 1366 x 768 (habitual en portátiles) no cabe entera.
+- Con **dos monitores de escalado distinto**, en el secundario el texto puede verse algo borroso:
+  el juego usa el escalado del principal.
 - **Pensado para teclado español.** Con otra distribución puede que no haya forma de escribir la
   ñ o algún símbolo: como no hay retroceso, la frase se queda parada en ese carácter hasta que la
   saltes con Tab.
@@ -182,12 +183,14 @@ de las pulsaciones correctas, con la convención estándar de 5 pulsaciones por 
 | `ui/app.py` | Ventana principal, modos de juego y mecánica de tecleo |
 | `ui/progreso.py` | Ventana de progresión: gráfica y desglose |
 | `ui/theme.py` | Colores, tipografías y estilos |
+| `ui/ventana.py` | Escalado de Windows y tamaño de las ventanas |
 | `utils/` | Rutas (válidas también dentro del `.exe`), log, versión y lectura de este README |
-| `tests/` | Pruebas automáticas de todo `core/` |
+| `tests/` | Pruebas automáticas de todo `core/` y de las cuentas de `ui/ventana.py` |
 | `build.spec` | Receta de PyInstaller para compilar el `.exe` |
 
 ## Historial de versiones
 
+- **0.7** (29-11-2026): las ventanas caben en pantallas de 1280x720 y, en las mas pequenas, se reduce todo para que quepa. Compatible con el escalado de Windows, para que el texto no se vea borroso. La ventana principal se compacta si es baja. Tildes en toda la interfaz.
 - **0.6** (29-11-2026): trescientas frases por nivel y fuera los caracteres que no tienen tecla propia. Las partidas cortadas o con todas las frases saltadas se guardan marcadas y no cuentan para records, medias ni objetivo. Los records ya no se pierden al pasar de doscientas partidas. Un historial o unos ajustes estropeados, o una carpeta sin permiso de escritura, ya no impiden abrir el juego. Icono en las ventanas.
 - **0.5** (28-11-2026): primera version publica, con todo lo de las versiones previas. El juego pasa a llamarse La Tecla Justa.
 

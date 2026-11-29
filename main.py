@@ -3,6 +3,7 @@
 import ctypes
 
 from ui.app import TypingGameApp
+from ui.ventana import enable_dpi_awareness
 from utils.logger_config import log_event, log_exception
 
 
@@ -18,6 +19,8 @@ def main() -> None:
     """Abre la ventana del juego dejando constancia en `info.log`."""
     log_event("PROGRAMA_ABIERTO")
     set_taskbar_identity()
+    # Antes de crear la ventana: despues, Windows ya ha decidido estirarla.
+    enable_dpi_awareness()
     try:
         app = TypingGameApp()
         app.mainloop()

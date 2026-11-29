@@ -43,12 +43,16 @@ from core.estadisticas import (
     trend,
     weak_keys,
 )
-from core.frases import PHRASE_LEVELS, phrase_variant, phrases_for
+from core.frases import PHRASE_LEVELS, level_key, level_label, phrase_variant, phrases_for
 from core.sorteo import deck_key, done_count, done_from_settings
 from ui import theme
+from ui.ventana import fit_window, px, wrap_to_width
 from utils.logger_config import log_event, log_exception
 
 ALL_LABEL = "Todos"
+# Medidas al 100 % de escala, con el mismo criterio que la ventana principal.
+WINDOW_SIZE = (1400, 880)
+WINDOW_MIN_SIZE = (1235, 585)
 # Lo que proponen las casillas mientras no haya objetivo guardado. Es solo un
 # punto de partida: no cuenta como objetivo hasta que se pulsa `Fijar`.
 SUGGESTED_GOAL = Goal(ppm=50.0, accuracy=95.0)
@@ -57,7 +61,7 @@ GOAL_LINE = theme.OK_GREEN
 # el valor dice de que serie sale la linea y como se rotula el eje.
 METRICS = {
     "Ritmo (ppm)": ("ppm", "ppm"),
-    "Precision (%)": ("accuracy", "%"),
+    "Precisión (%)": ("accuracy", "%"),
 }
 # La grafica pinta **las dos**: el desplegable elige cual manda (eje izquierdo,
 # linea gruesa, tendencia y tarjetas) y la otra va detras con su propia escala
@@ -127,13 +131,8 @@ class ProgressWindow(tk.Toplevel):
         self.goal = goal_from_settings(settings)
         self.done_phrases = done_from_settings(settings)
 
-        self.title("La Tecla Justa - Progresion")
-        # Mas ancha que antes de la tabla de teclas flojas, que va al lado del
-        # desglose, y mas alta por la linea del objetivo: con 740 de alto la
-        # grafica se quedaba en una franja de doscientos pixeles. Y mas ancha
-        # todavia por el panel de frases completadas, a la derecha del todo.
-        self.geometry("1400x880")
-        self.minsize(1240, 760)
+        self.title("La Tecla Justa - Progresión")
+        fit_window(self, WINDOW_SIZE, WINDOW_MIN_SIZE)
         self.configure(bg=theme.BACKGROUND)
         self.transient(parent)
         self.grab_set()
@@ -141,7 +140,6 @@ class ProgressWindow(tk.Toplevel):
         self.mode_var = tk.StringVar(value=ALL_LABEL)
         self.level_var = tk.StringVar(value=ALL_LABEL)
         self.metric_var = tk.StringVar(value="Ritmo (ppm)")
-        self.summary_var = tk.StringVar(value="")
         self.trend_var = tk.StringVar(value="")
         self.goal_var = tk.StringVar(value="")
         self.keys_note_var = tk.StringVar(value="")
@@ -159,21 +157,21 @@ class ProgressWindow(tk.Toplevel):
         self._refresh()
 
     def _build_ui(self) -> None:
-        root = ttk.Frame(self, padding=14, style="Root.TFrame")
+        root = ttk.Frame(self, padding=px(14), style="Root.TFrame")
         root.pack(fill="both", expand=True)
         root.grid_columnconfigure(0, weight=1)
         root.grid_rowconfigure(2, weight=3)
         root.grid_rowconfigure(3, weight=2)
 
-        filters = ttk.Frame(root, padding=12, style="Panel.TFrame")
+        filters = ttk.Frame(root, padding=px(12), style="Panel.TFrame")
         filters.grid(row=0, column=0, sticky="ew")
 
-        ttk.Label(filters, text="Progresion", style="Section.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(filters, text="Progresión", style="Section.TLabel").grid(row=0, column=0, sticky="w")
 
         # Los filtros no son un adorno: el ppm de `Facil` sin tildes y el de
         # `Dificil` con ellas no son la misma medida, y mezclarlos da una linea
         # que solo cuenta a que nivel jugaste ese dia.
-        ttk.Label(filters, text="Modo", style="Info.TLabel").grid(row=0, column=1, sticky="e", padx=(20, 6))
+        ttk.Label(filters, text="Modo", style="Info.TLabel").grid(row=0, column=1, sticky="e", padx=px(20, 6))
         self.mode_box = ttk.Combobox(
             filters,
             textvariable=self.mode_var,
@@ -183,17 +181,17 @@ class ProgressWindow(tk.Toplevel):
         )
         self.mode_box.grid(row=0, column=2, sticky="w")
 
-        ttk.Label(filters, text="Nivel", style="Info.TLabel").grid(row=0, column=3, sticky="e", padx=(16, 6))
+        ttk.Label(filters, text="Nivel", style="Info.TLabel").grid(row=0, column=3, sticky="e", padx=px(16, 6))
         self.level_box = ttk.Combobox(
             filters,
             textvariable=self.level_var,
             state="readonly",
             width=12,
-            values=[ALL_LABEL, *available_levels(self.records)],
+            values=[ALL_LABEL, *(level_label(level) for level in available_levels(self.records))],
         )
         self.level_box.grid(row=0, column=4, sticky="w")
 
-        ttk.Label(filters, text="Metrica", style="Info.TLabel").grid(row=0, column=5, sticky="e", padx=(16, 6))
+        ttk.Label(filters, text="Métrica", style="Info.TLabel").grid(row=0, column=5, sticky="e", padx=px(16, 6))
         self.metric_box = ttk.Combobox(
             filters,
             textvariable=self.metric_var,
@@ -203,31 +201,37 @@ class ProgressWindow(tk.Toplevel):
         )
         self.metric_box.grid(row=0, column=6, sticky="w")
 
+        # El boton va en la fila de los filtros y no en un pie propio: en una
+        # pantalla baja, esa linea se la quitaba a la grafica.
+        filters.grid_columnconfigure(7, weight=1)
+        ttk.Button(filters, text="Cerrar", command=self.destroy).grid(row=0, column=7, sticky="e")
+
         for box in (self.mode_box, self.level_box, self.metric_box):
             box.bind("<<ComboboxSelected>>", self._on_filter_change)
 
         cards = ttk.Frame(root, style="Root.TFrame")
-        cards.grid(row=1, column=0, sticky="ew", pady=(12, 0))
+        cards.grid(row=1, column=0, sticky="ew", pady=px(12, 0))
         card_defs = [
             ("partidas", "Partidas"),
             ("media", "Ppm medio"),
             ("mejor", "Mejor ppm"),
-            ("precision", "Precision media"),
+            ("precision", "Precisión media"),
         ]
         for index, (key, title) in enumerate(card_defs):
             cards.grid_columnconfigure(index, weight=1)
-            card = ttk.Frame(cards, padding=10, style="Metric.TFrame")
-            card.grid(row=0, column=index, sticky="ew", padx=(0 if index == 0 else 8, 0))
+            card = ttk.Frame(cards, padding=px(10, 6), style="Metric.TFrame")
+            card.grid(row=0, column=index, sticky="ew", padx=px(0 if index == 0 else 8, 0))
+            # Titulo y valor en la misma linea, por lo mismo: ahorrar alto.
+            card.grid_columnconfigure(1, weight=1)
             ttk.Label(card, text=title, style="MetricTitle.TLabel").grid(row=0, column=0, sticky="w")
             ttk.Label(card, textvariable=self.card_vars[key], style="MetricValue.TLabel").grid(
-                row=1,
-                column=0,
-                sticky="w",
-                pady=(6, 0),
+                row=0,
+                column=1,
+                sticky="e",
             )
 
-        chart_panel = ttk.Frame(root, padding=12, style="Panel.TFrame")
-        chart_panel.grid(row=2, column=0, sticky="nsew", pady=(12, 0))
+        chart_panel = ttk.Frame(root, padding=px(12), style="Panel.TFrame")
+        chart_panel.grid(row=2, column=0, sticky="nsew", pady=px(12, 0))
         chart_panel.grid_columnconfigure(0, weight=1)
         chart_panel.grid_rowconfigure(2, weight=1)
 
@@ -236,31 +240,33 @@ class ProgressWindow(tk.Toplevel):
             row=1,
             column=0,
             sticky="w",
-            pady=(4, 0),
+            pady=px(4, 0),
         )
-        self._build_goal_controls(chart_panel).grid(row=0, column=1, rowspan=2, sticky="e", padx=(12, 0))
+        self._build_goal_controls(chart_panel).grid(row=0, column=1, rowspan=2, sticky="e", padx=px(12, 0))
 
         self.canvas = tk.Canvas(
             chart_panel,
             bg=theme.INPUT_BG,
             highlightthickness=0,
             borderwidth=0,
-            height=240,
+            height=px(130),
         )
-        self.canvas.grid(row=2, column=0, columnspan=2, sticky="nsew", pady=(8, 0))
+        self.canvas.grid(row=2, column=0, columnspan=2, sticky="nsew", pady=px(8, 0))
         # El lienzo no sabe su tamano hasta que Tk lo coloca, y ademas la
         # ventana se puede estirar: la grafica se redibuja en cada cambio de
         # geometria en vez de calcularse una vez con medidas que aun no valen.
         self.canvas.bind("<Configure>", lambda _event: self._draw_chart())
 
         bottom = ttk.Frame(root, style="Root.TFrame")
-        bottom.grid(row=3, column=0, sticky="nsew", pady=(12, 0))
+        bottom.grid(row=3, column=0, sticky="nsew", pady=px(12, 0))
+        # Los pesos reparten lo que sobra y lo que falta: por eso los tres los
+        # llevan, para que ninguna tabla se quede sin sitio en una ventana estrecha.
         bottom.grid_columnconfigure(0, weight=3)
         bottom.grid_columnconfigure(1, weight=2)
         bottom.grid_columnconfigure(2, weight=1)
         bottom.grid_rowconfigure(0, weight=1)
 
-        table_panel = ttk.Frame(bottom, padding=12, style="Panel.TFrame")
+        table_panel = ttk.Frame(bottom, padding=px(12), style="Panel.TFrame")
         table_panel.grid(row=0, column=0, sticky="nsew")
         table_panel.grid_columnconfigure(0, weight=1)
         table_panel.grid_rowconfigure(1, weight=1)
@@ -273,36 +279,30 @@ class ProgressWindow(tk.Toplevel):
 
         columns = ("grupo", "partidas", "ppm_medio", "ppm_mejor", "precision", "errores")
         headings = [
-            ("grupo", "GRUPO", 190),
-            ("partidas", "PARTIDAS", 90),
-            ("ppm_medio", "PPM MEDIO", 100),
-            ("ppm_mejor", "MEJOR PPM", 100),
-            ("precision", "PRECISION", 100),
-            ("errores", "ERRORES", 90),
+            ("grupo", "GRUPO", 112),
+            ("partidas", "PARTIDAS", 74),
+            ("ppm_medio", "PPM MEDIO", 86),
+            ("ppm_mejor", "MEJOR PPM", 88),
+            ("precision", "PRECISIÓN", 82),
+            ("errores", "ERRORES", 70),
         ]
-        self.table = ttk.Treeview(table_panel, columns=columns, show="headings", height=6)
-        self.table.grid(row=1, column=0, sticky="nsew", pady=(8, 0))
+        self.table = ttk.Treeview(table_panel, columns=columns, show="headings", height=3)
+        self.table.grid(row=1, column=0, sticky="nsew", pady=px(8, 0))
         for name, title, width in headings:
             self.table.heading(name, text=title)
-            self.table.column(name, width=width, minwidth=70, anchor="center", stretch=True)
+            self.table.column(name, width=px(width), minwidth=px(50), anchor="center", stretch=True)
 
         scroll_y = ttk.Scrollbar(table_panel, orient="vertical", command=self.table.yview)
-        scroll_y.grid(row=1, column=1, sticky="ns", pady=(8, 0))
+        scroll_y.grid(row=1, column=1, sticky="ns", pady=px(8, 0))
         self.table.configure(yscrollcommand=scroll_y.set)
 
-        self._build_keys_panel(bottom).grid(row=0, column=1, sticky="nsew", padx=(12, 0))
-        self._build_pending_panel(bottom).grid(row=0, column=2, sticky="nsew", padx=(12, 0))
-
-        footer = ttk.Frame(root, style="Root.TFrame")
-        footer.grid(row=4, column=0, sticky="ew", pady=(12, 0))
-        footer.grid_columnconfigure(0, weight=1)
-        ttk.Label(footer, textvariable=self.summary_var, style="Subtitle.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Button(footer, text="Cerrar", command=self.destroy).grid(row=0, column=1, sticky="e")
+        self._build_keys_panel(bottom).grid(row=0, column=1, sticky="nsew", padx=px(12, 0))
+        self._build_pending_panel(bottom).grid(row=0, column=2, sticky="nsew", padx=px(12, 0))
 
     def _build_goal_controls(self, parent: tk.Misc) -> ttk.Frame:
         """Casillas del objetivo, a la derecha de la tendencia."""
         box = ttk.Frame(parent, style="Panel.TFrame")
-        ttk.Label(box, text="Objetivo", style="Info.TLabel").grid(row=0, column=0, padx=(0, 6))
+        ttk.Label(box, text="Objetivo", style="Info.TLabel").grid(row=0, column=0, padx=px(0, 6))
         ttk.Spinbox(
             box,
             textvariable=self.goal_ppm_var,
@@ -311,7 +311,7 @@ class ProgressWindow(tk.Toplevel):
             increment=1,
             width=5,
         ).grid(row=0, column=1)
-        ttk.Label(box, text="ppm con", style="Info.TLabel").grid(row=0, column=2, padx=6)
+        ttk.Label(box, text="ppm con", style="Info.TLabel").grid(row=0, column=2, padx=px(6))
         ttk.Spinbox(
             box,
             textvariable=self.goal_accuracy_var,
@@ -320,49 +320,51 @@ class ProgressWindow(tk.Toplevel):
             increment=0.5,
             width=5,
         ).grid(row=0, column=3)
-        ttk.Label(box, text="%", style="Info.TLabel").grid(row=0, column=4, padx=(4, 10))
+        ttk.Label(box, text="%", style="Info.TLabel").grid(row=0, column=4, padx=px(4, 10))
         ttk.Button(box, text="Fijar", command=self._save_goal).grid(row=0, column=5)
         ttk.Button(box, text="Quitar", style="Secondary.TButton", command=self._clear_goal).grid(
             row=0,
             column=6,
-            padx=(6, 0),
+            padx=px(6, 0),
         )
         return box
 
     def _build_keys_panel(self, parent: tk.Misc) -> ttk.Frame:
         """Tabla de teclas flojas, al lado del desglose y con los mismos filtros."""
-        panel = ttk.Frame(parent, padding=12, style="Panel.TFrame")
+        panel = ttk.Frame(parent, padding=px(12), style="Panel.TFrame")
         panel.grid_columnconfigure(0, weight=1)
         panel.grid_rowconfigure(2, weight=1)
 
         ttk.Label(panel, text="Teclas flojas", style="Section.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Label(panel, textvariable=self.keys_note_var, style="Info.TLabel", wraplength=380, justify="left").grid(
-            row=1,
-            column=0,
-            columnspan=2,
-            sticky="w",
-            pady=(4, 0),
+        note = ttk.Label(
+            panel,
+            textvariable=self.keys_note_var,
+            style="Info.TLabel",
+            wraplength=px(300),
+            justify="left",
         )
+        note.grid(row=1, column=0, columnspan=2, sticky="ew", pady=px(4, 0))
+        wrap_to_width(note)
 
         headings = [
-            ("tecla", "TECLA", 80),
-            ("fallos", "FALLOS", 80),
-            ("pulsaciones", "PULSACIONES", 110),
-            ("tasa", "% FALLO", 90),
+            ("tecla", "TECLA", 62),
+            ("fallos", "FALLOS", 62),
+            ("pulsaciones", "PULSACIONES", 102),
+            ("tasa", "% FALLO", 70),
         ]
         self.keys_table = ttk.Treeview(
             panel,
             columns=[name for name, _title, _width in headings],
             show="headings",
-            height=6,
+            height=3,
         )
-        self.keys_table.grid(row=2, column=0, sticky="nsew", pady=(8, 0))
+        self.keys_table.grid(row=2, column=0, sticky="nsew", pady=px(8, 0))
         for name, title, width in headings:
             self.keys_table.heading(name, text=title)
-            self.keys_table.column(name, width=width, minwidth=70, anchor="center", stretch=True)
+            self.keys_table.column(name, width=px(width), minwidth=px(44), anchor="center", stretch=True)
 
         scroll_y = ttk.Scrollbar(panel, orient="vertical", command=self.keys_table.yview)
-        scroll_y.grid(row=2, column=1, sticky="ns", pady=(8, 0))
+        scroll_y.grid(row=2, column=1, sticky="ns", pady=px(8, 0))
         self.keys_table.configure(yscrollcommand=scroll_y.set)
         return panel
 
@@ -372,7 +374,7 @@ class ProgressWindow(tk.Toplevel):
         No depende de los filtros: no sale del historial sino de `ajustes.json`,
         y los bloques son nivel y tildes, que es como se cuentan.
         """
-        panel = ttk.Frame(parent, padding=12, style="Panel.TFrame")
+        panel = ttk.Frame(parent, padding=px(12), style="Panel.TFrame")
         panel.grid_columnconfigure(0, weight=1)
         panel.grid_rowconfigure(1, weight=1)
 
@@ -380,19 +382,23 @@ class ProgressWindow(tk.Toplevel):
 
         headings = [
             ("bloque", "BLOQUE", 130),
-            ("completadas", "HECHAS", 80),
-            ("porcentaje", "%", 60),
+            ("completadas", "HECHAS", 66),
+            ("porcentaje", "%", 46),
         ]
         table = ttk.Treeview(
             panel,
             columns=[name for name, _title, _width in headings],
             show="headings",
-            height=6,
+            height=3,
         )
-        table.grid(row=1, column=0, sticky="nsew", pady=(8, 0))
+        table.grid(row=1, column=0, sticky="nsew", pady=px(8, 0))
         for name, title, width in headings:
             table.heading(name, text=title)
-            table.column(name, width=width, minwidth=50, anchor="center", stretch=True)
+            table.column(name, width=px(width), minwidth=px(40), anchor="center", stretch=True)
+
+        scroll_y = ttk.Scrollbar(panel, orient="vertical", command=table.yview)
+        scroll_y.grid(row=1, column=1, sticky="ns", pady=px(8, 0))
+        table.configure(yscrollcommand=scroll_y.set)
 
         for accents in (False, True):
             for level in PHRASE_LEVELS:
@@ -400,7 +406,7 @@ class ProgressWindow(tk.Toplevel):
                 key = deck_key(level, phrase_variant(accents))
                 done = done_count(self.done_phrases.get(key, frozenset()), len(pool))
                 percent = done / len(pool) * 100 if pool else 0.0
-                bloque = f"{level} {'con' if accents else 'sin'} tildes"
+                bloque = f"{level_label(level)} {'con' if accents else 'sin'} tildes"
                 table.insert("", "end", values=(bloque, f"{done}/{len(pool)}", f"{percent:.0f}%"))
         return panel
 
@@ -409,14 +415,16 @@ class ProgressWindow(tk.Toplevel):
 
     def _selected_records(self) -> list[dict]:
         mode = "" if self.mode_var.get() == ALL_LABEL else self.mode_var.get()
-        level = "" if self.level_var.get() == ALL_LABEL else self.level_var.get()
+        level = "" if self.level_var.get() == ALL_LABEL else level_key(self.level_var.get())
         return filter_records(self.records, mode=mode, level=level)
 
     def _refresh(self) -> None:
         records = self._selected_records()
         stats = summarize(records)
 
-        self.card_vars["partidas"].set(str(stats.games))
+        total = len(self.records)
+        # Con el filtro puesto, cuantas pasan y de cuantas.
+        self.card_vars["partidas"].set(str(total) if stats.games == total else f"{stats.games} de {total}")
         self.card_vars["media"].set(f"{stats.ppm_avg:.1f}")
         self.card_vars["mejor"].set(f"{stats.ppm_best:.1f}")
         self.card_vars["precision"].set(f"{stats.accuracy_avg:.1f}%")
@@ -426,13 +434,6 @@ class ProgressWindow(tk.Toplevel):
         self._refresh_table(records)
         self._refresh_keys(records)
         self._draw_chart()
-
-        total = len(self.records)
-        shown = len(records)
-        if shown == total:
-            self.summary_var.set(f"{total} partidas completas en el historial.")
-        else:
-            self.summary_var.set(f"{shown} de {total} partidas completas del historial pasan el filtro.")
 
     def _refresh_trend(self, records: list[dict]) -> None:
         values = self._series(records)
@@ -450,25 +451,25 @@ class ProgressWindow(tk.Toplevel):
         else:
             sentido = "igual"
         self.trend_var.set(
-            f"Las ultimas {SMOOTH_WINDOW} partidas van {abs(delta):.1f} {unit} {sentido} "
+            f"Las últimas {SMOOTH_WINDOW} partidas van {abs(delta):.1f} {unit} {sentido} "
             f"que las {SMOOTH_WINDOW} anteriores."
         )
 
     def _refresh_goal(self, records: list[dict]) -> None:
         if self.goal is None:
-            self.goal_var.set("Sin objetivo: escribe un ritmo y una precision y pulsa Fijar.")
+            self.goal_var.set("Sin objetivo: escribe un ritmo y una precisión y pulsa Fijar.")
             return
 
         goal_text = (
             f"Objetivo {format_number(self.goal.ppm)} ppm con "
-            f"{format_number(self.goal.accuracy)}% de precision"
+            f"{format_number(self.goal.accuracy)}% de precisión"
         )
         hits, total = goal_hits(records, self.goal.ppm, self.goal.accuracy)
         if total == 0:
             self.goal_var.set(f"{goal_text}: no hay partidas en el filtro.")
             return
         # Con menos partidas que la ventana, «las ultimas 10» seria mentira.
-        tramo = f"las ultimas {total}" if total == GOAL_WINDOW else str(total)
+        tramo = f"las últimas {total}" if total == GOAL_WINDOW else str(total)
         self.goal_var.set(f"{goal_text}: cumplido en {hits} de {tramo} partidas del filtro.")
 
     def _save_goal(self) -> None:
@@ -477,7 +478,7 @@ class ProgressWindow(tk.Toplevel):
         if ppm is None or accuracy is None or not valid_goal(ppm, accuracy):
             self.goal_var.set(
                 f"El objetivo tiene que ser un ritmo de {format_number(GOAL_PPM_RANGE[0])} a "
-                f"{format_number(GOAL_PPM_RANGE[1])} ppm y una precision de "
+                f"{format_number(GOAL_PPM_RANGE[1])} ppm y una precisión de "
                 f"{format_number(GOAL_ACCURACY_RANGE[0])} a {format_number(GOAL_ACCURACY_RANGE[1])}%."
             )
             return
@@ -526,7 +527,7 @@ class ProgressWindow(tk.Toplevel):
 
         with_data = [item for item in records if has_key_data(item)]
         if not with_data:
-            self.keys_note_var.set("Ninguna partida del filtro guarda aun el recuento por tecla.")
+            self.keys_note_var.set("Ninguna partida del filtro guarda aún el recuento por tecla.")
             return
 
         weak = weak_keys(key_totals(with_data))
@@ -539,11 +540,11 @@ class ProgressWindow(tk.Toplevel):
         )
         if not weak:
             self.keys_note_var.set(
-                f"Ninguna tecla con fallos y {WEAK_KEY_MIN_PRESSES} pulsaciones o mas. {partidas}"
+                f"Ninguna tecla con fallos y {WEAK_KEY_MIN_PRESSES} pulsaciones o más. {partidas}"
             )
             return
 
-        self.keys_note_var.set(f"Por tasa de fallo, minimo {WEAK_KEY_MIN_PRESSES} pulsaciones. {partidas}")
+        self.keys_note_var.set(f"Por tasa de fallo, mínimo {WEAK_KEY_MIN_PRESSES} pulsaciones. {partidas}")
         for item in weak:
             self.keys_table.insert(
                 "",
@@ -592,7 +593,8 @@ class ProgressWindow(tk.Toplevel):
         height = canvas.winfo_height()
         # Antes del primer `<Configure>` el lienzo mide 1x1: no hay donde pintar
         # y las cuentas de escala saldrian negativas.
-        if width < PAD_LEFT + PAD_RIGHT + 40 or height < PAD_TOP + PAD_BOTTOM + 40:
+        pad_left, pad_right, pad_top, pad_bottom = px(PAD_LEFT, PAD_RIGHT, PAD_TOP, PAD_BOTTOM)
+        if width < pad_left + pad_right + 40 or height < pad_top + pad_bottom + 40:
             return
 
         records = self._selected_records()
@@ -613,10 +615,10 @@ class ProgressWindow(tk.Toplevel):
         # tienen el mismo largo y comparten los puntos del eje horizontal.
         second_values = series_for(second_kind, records)
 
-        plot_left = PAD_LEFT
-        plot_right = width - PAD_RIGHT
-        plot_top = PAD_TOP
-        plot_bottom = height - PAD_BOTTOM
+        plot_left = pad_left
+        plot_right = width - pad_right
+        plot_top = pad_top
+        plot_bottom = height - pad_bottom
 
         # Cada serie con su escala: el ppm y el porcentaje no se pueden meter en
         # un mismo eje sin que uno de los dos quede aplastado contra un borde.
@@ -646,7 +648,7 @@ class ProgressWindow(tk.Toplevel):
             y = y_for(low + span * fraction)
             canvas.create_line(plot_left, y, plot_right, y, fill=theme.ACCENT)
             canvas.create_text(
-                plot_left - 8,
+                plot_left - px(8),
                 y,
                 text=f"{low + span * fraction:.0f}",
                 anchor="e",
@@ -654,7 +656,7 @@ class ProgressWindow(tk.Toplevel):
                 font=("Segoe UI", 8),
             )
             canvas.create_text(
-                plot_right + 8,
+                plot_right + px(8),
                 y,
                 text=f"{second_low + second_span * fraction:.0f}",
                 anchor="w",
@@ -673,8 +675,8 @@ class ProgressWindow(tk.Toplevel):
             goal_y = y_for(goal_value)
             canvas.create_line(plot_left, goal_y, plot_right, goal_y, fill=GOAL_LINE, dash=(6, 4))
             canvas.create_text(
-                plot_left + 6,
-                goal_y - 3,
+                plot_left + px(6),
+                goal_y - px(3),
                 text=f"Objetivo {format_number(goal_value)} {unit}",
                 anchor="sw",
                 fill=GOAL_LINE,
@@ -686,7 +688,7 @@ class ProgressWindow(tk.Toplevel):
         ordered = list(reversed(records))
         canvas.create_text(
             plot_left,
-            plot_bottom + 14,
+            plot_bottom + px(14),
             text=str(ordered[0].get("timestamp", "-")),
             anchor="w",
             fill=theme.TEXT_MUTED,
@@ -695,7 +697,7 @@ class ProgressWindow(tk.Toplevel):
         if len(ordered) > 1:
             canvas.create_text(
                 plot_right,
-                plot_bottom + 14,
+                plot_bottom + px(14),
                 text=str(ordered[-1].get("timestamp", "-")),
                 anchor="e",
                 fill=theme.TEXT_MUTED,
@@ -710,49 +712,49 @@ class ProgressWindow(tk.Toplevel):
             second_points = [
                 coord for index, value in enumerate(second_smooth) for coord in (x_for(index), second_y_for(value))
             ]
-            canvas.create_line(*second_points, fill=SECOND_LINE, width=1, dash=(4, 3), smooth=True)
+            canvas.create_line(*second_points, fill=SECOND_LINE, width=px(1), dash=(4, 3), smooth=True)
 
             raw_points = [coord for index, value in enumerate(values) for coord in (x_for(index), y_for(value))]
-            canvas.create_line(*raw_points, fill=PRIMARY_RAW_LINE, width=1)
+            canvas.create_line(*raw_points, fill=PRIMARY_RAW_LINE, width=px(1))
 
             # La media movil es la que responde a «voy mejorando?»: la linea
             # cruda salta demasiado de una partida a otra para verlo.
             smooth = moving_average(values)
             smooth_points = [coord for index, value in enumerate(smooth) for coord in (x_for(index), y_for(value))]
-            canvas.create_line(*smooth_points, fill=PRIMARY_LINE, width=2, smooth=True)
+            canvas.create_line(*smooth_points, fill=PRIMARY_LINE, width=px(2), smooth=True)
 
         best_index = values.index(max(values))
         for index, value in enumerate(values):
             x = x_for(index)
             y = y_for(value)
             color = theme.OK_GREEN if index == best_index else theme.TEXT_SOFT
-            radius = 4 if index == best_index else 2
+            radius = px(4 if index == best_index else 2)
             canvas.create_oval(x - radius, y - radius, x + radius, y + radius, fill=color, outline="")
 
         # Leyenda arriba a la izquierda y ultimo valor a la derecha, los dos
         # fuera del area de dibujo para no cruzarse con las lineas.
-        legend_y = plot_top - 16
+        legend_y = plot_top - px(16)
         legend_x = plot_left
         for label, color, side in (
             (self._label_of(kind), PRIMARY_LINE, "izq."),
-            (f"{self._label_of(second_kind)}, media movil", SECOND_LINE, "der."),
+            (f"{self._label_of(second_kind)}, media móvil", SECOND_LINE, "der."),
         ):
-            canvas.create_line(legend_x, legend_y, legend_x + 16, legend_y, fill=color, width=2)
+            canvas.create_line(legend_x, legend_y, legend_x + px(16), legend_y, fill=color, width=px(2))
             text = canvas.create_text(
-                legend_x + 22,
+                legend_x + px(22),
                 legend_y,
                 text=f"{label} ({side})",
                 anchor="w",
                 fill=theme.TEXT_SOFT,
                 font=("Segoe UI", 8),
             )
-            legend_x = canvas.bbox(text)[2] + 18
+            legend_x = canvas.bbox(text)[2] + px(18)
 
         canvas.create_text(
             plot_right,
             legend_y,
             text=(
-                f"Ultima: {values[-1]:.1f} {unit} con {second_values[-1]:.1f} {second_unit}"
+                f"Última: {values[-1]:.1f} {unit} con {second_values[-1]:.1f} {second_unit}"
                 f"   Mejor: {max(values):.1f} {unit}"
             ),
             anchor="e",
