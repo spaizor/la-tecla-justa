@@ -281,14 +281,14 @@ class TypingGameApp(tk.Tk):
         )
         self.subtitle_label.grid(row=1, column=0, sticky="w", pady=px(4, 0))
 
-        version_label = ttk.Label(
+        self.version_label = ttk.Label(
             header,
             text=f"Versión {APP_VERSION}",
             style="Version.TLabel",
             cursor="hand2",
         )
-        version_label.grid(row=0, column=1, sticky="e")
-        version_label.bind("<Button-1>", lambda _event: self.show_readme())
+        self.version_label.grid(row=0, column=1, sticky="e")
+        self.version_label.bind("<Button-1>", self._on_version_click)
 
         left = ttk.Frame(root, padding=px(14), style="Panel.TFrame")
         left.grid(row=1, column=0, sticky="nsew", padx=px(0, 8))
@@ -568,18 +568,38 @@ class TypingGameApp(tk.Tk):
         wrap_to_width(summary_label)
         buttons = ttk.Frame(footer, style="Panel.TFrame")
         buttons.grid(row=1, column=0, sticky="w", pady=px(10, 0))
-        ttk.Button(buttons, text="Ver progresión", command=self.show_progress).grid(row=0, column=0)
-        ttk.Button(buttons, text="Borrar partida", style="Secondary.TButton", command=self.delete_selected_record).grid(
-            row=0,
-            column=1,
-            padx=px(10, 0),
+        progress_button = ttk.Button(buttons, text="Ver progresión", command=self.show_progress)
+        progress_button.grid(row=0, column=0)
+        delete_button = ttk.Button(
+            buttons,
+            text="Borrar partida",
+            style="Secondary.TButton",
+            command=self.delete_selected_record,
         )
-        ttk.Button(
+        delete_button.grid(row=0, column=1, padx=px(10, 0))
+        clear_button = ttk.Button(
             buttons,
             textvariable=self.clear_button_var,
             style="Secondary.TButton",
             command=self.toggle_history_view,
-        ).grid(row=0, column=2, padx=px(10, 0))
+        )
+        clear_button.grid(row=0, column=2, padx=px(10, 0))
+
+        # Lo que no se puede tocar con la partida en marcha. Los ajustes se fijan
+        # al arrancarla, y los botones del historial y la etiqueta de version
+        # abren ventanas modales con el crono corriendo detras: en contrarreloj
+        # se perdia tiempo. El numero de frases y la duracion no estan: de esos
+        # se encarga `_update_mode_state`, que ademas mira el modo.
+        self.locked_while_playing = (
+            self.mode_combo,
+            self.level_combo,
+            self.accents_check,
+            self.pending_check,
+            progress_button,
+            delete_button,
+            clear_button,
+            self.version_label,
+        )
 
     def _on_resize(self, event: tk.Event) -> None:
         """Entra o sale de la disposicion compacta segun el alto de la ventana.
@@ -837,16 +857,27 @@ class TypingGameApp(tk.Tk):
 
         self.start_button.configure(state="disabled")
         self.finish_button.configure(state="normal")
-        self.mode_combo.state(["disabled"])
-        self.level_combo.state(["disabled"])
-        self.accents_check.state(["disabled"])
-        self.pending_check.state(["disabled"])
+        self._lock_controls(True)
         self._update_mode_state()
 
         self._show_goal_status("")
         self.status_var.set("Prepárate: la frase ya está en pantalla.")
         self._run_countdown(COUNTDOWN_SECONDS)
         self._watch_play()
+
+    def _lock_controls(self, locked: bool) -> None:
+        """Apaga, o vuelve a encender, lo que no se toca con la partida en marcha."""
+        for widget in self.locked_while_playing:
+            widget.state(["disabled" if locked else "!disabled"])
+        # La etiqueta no es un boton: apagada sigue recibiendo el clic, asi que
+        # `_on_version_click` mira su estado. La mano solo cuando se puede pulsar.
+        self.version_label.configure(cursor="" if locked else "hand2")
+
+    def _on_version_click(self, _event: tk.Event) -> None:
+        """Abre el README, salvo con la partida en marcha (etiqueta apagada)."""
+        if self.version_label.instate(["disabled"]):
+            return
+        self.show_readme()
 
     def _run_countdown(self, remaining: int) -> None:
         if not self.session_active:
@@ -908,10 +939,7 @@ class TypingGameApp(tk.Tk):
         self.session_active = False
         self.finish_button.configure(state="disabled")
         self.start_button.configure(state="normal")
-        self.mode_combo.state(["!disabled"])
-        self.level_combo.state(["!disabled"])
-        self.accents_check.state(["!disabled"])
-        self.pending_check.state(["!disabled"])
+        self._lock_controls(False)
         # Devuelve al ajuste del modo activo el estado que le toca. Va antes de
         # los textos del resultado porque tambien escribe el suyo.
         self._update_mode_state()

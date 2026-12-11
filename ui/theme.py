@@ -84,6 +84,8 @@ def apply_theme(root: tk.Tk, fonts: dict[str, tkfont.Font]) -> None:
         foreground="#7dd3fc",
         font=fonts["subtitle"],
     )
+    # Apagada mientras se juega: el mismo gris que el texto de un desplegable apagado.
+    style.map("Version.TLabel", foreground=[("disabled", "#6b798a")])
     style.configure(
         "Section.TLabel",
         background=PANEL,
