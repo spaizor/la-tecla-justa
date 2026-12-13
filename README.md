@@ -5,15 +5,32 @@ español. Aquí solo escribe la tecla justa: si te equivocas, el fallo se apunta
 destella en rojo y el cursor no avanza hasta que aciertes. No hay retroceso, así que un error
 cometido ya no se puede borrar y la precisión mide lo que de verdad has tecleado.
 
-- Sin instalador ni dependencias: solo Python y su librería estándar.
+- Sin instalador: se descomprime y se abre, sin necesidad de tener Python.
 - Frases con tildes o sin ellas, en tres niveles.
 - Gráfica de progreso, objetivo personal y teclas que más fallas.
 - No se conecta a internet.
 
 ## Descarga
 
-Todavía no hay una versión publicada con el `.exe`. De momento se ejecuta desde el código: mira
-[Ejecutarlo desde el código](#ejecutarlo-desde-el-código).
+1. Baja el ZIP de la [última versión](https://github.com/spaizor/la-tecla-justa/releases/latest).
+2. Descomprímelo en una carpeta tuya, como *Documentos* (no en *Archivos de programa*).
+3. Abre `La Tecla Justa.exe`, sin separarlo del resto de ficheros de su carpeta.
+
+Como el `.exe` no está firmado, la primera vez Windows puede enseñar el aviso azul de SmartScreen:
+pulsa *Más información* → *Ejecutar de todas formas*.
+
+Para pasar a una versión nueva sin perder tus datos, copia `historial_partidas.json` y
+`ajustes.json` de la carpeta antigua a la nueva.
+
+También se puede [ejecutar desde el código](#ejecutarlo-desde-el-código).
+
+## Capturas
+
+![Ventana principal en mitad de una partida](capturas/partida.png)
+
+![Ventana de progresión con la gráfica, el objetivo y las teclas flojas](capturas/progresion.png)
+
+Las partidas que se ven son datos de ejemplo.
 
 ## Características
 
@@ -167,8 +184,7 @@ en la ruta de importación.
 ```
 
 Deja la carpeta `dist\La Tecla Justa`, con `La Tecla Justa.exe` dentro, que funciona sin tener
-Python instalado. Como el `.exe` no está firmado, la primera vez Windows puede enseñar el aviso
-azul de SmartScreen: pulsa *Más información* → *Ejecutar de todas formas*.
+Python instalado.
 
 ## Cómo funciona por dentro
 
@@ -197,6 +213,7 @@ de las pulsaciones correctas, con la convención estándar de 5 pulsaciones por 
 
 ## Historial de versiones
 
+- **1.0** (13-12-2026): primera version con descarga del .exe. Con la partida en marcha se apagan los botones del historial y la etiqueta de version.
 - **0.8** (29-11-2026): se recuerdan modo, nivel, frases, duracion y casillas entre aperturas. Filtro de tildes en la progresion, con el desglose separado. Avisos de Bloq Mayus y de que las teclas no llegan al juego. Solo se puede abrir una ventana por carpeta. Cerrar a mitad de partida la guarda como incompleta. Una tecla muerta con una letra que no la admite cuenta como fallo. Escape cierra las ventanas emergentes y el .exe ocupa menos.
 - **0.7** (29-11-2026): las ventanas caben en pantallas de 1280x720 y, en las mas pequenas, se reduce todo para que quepa. Compatible con el escalado de Windows, para que el texto no se vea borroso. La ventana principal se compacta si es baja. Tildes en toda la interfaz.
 - **0.6** (29-11-2026): trescientas frases por nivel y fuera los caracteres que no tienen tecla propia. Las partidas cortadas o con todas las frases saltadas se guardan marcadas y no cuentan para records, medias ni objetivo. Los records ya no se pierden al pasar de doscientas partidas. Un historial o unos ajustes estropeados, o una carpeta sin permiso de escritura, ya no impiden abrir el juego. Icono en las ventanas.
