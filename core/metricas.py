@@ -136,17 +136,20 @@ class SessionResult:
     # `False` si la partida se corto antes de acabar: se guarda, pero no
     # cuenta para records ni medias (ver `session_is_complete`).
     completed: bool = True
+    # Frases elegidas, o segundos en contrarreloj. Los records van por longitud.
+    length: int | None = None
 
 
-def session_is_complete(reached_end: bool, completed_phrases: int, timed: bool) -> bool:
+def session_is_complete(reached_end: bool, completed_phrases: int, phrase_target: int, timed: bool) -> bool:
     """Indica si la partida cuenta para records y medias.
 
     Una partida cortada no cuenta: dos letras rapidas y Escape daban 240 ppm, y
     eso se quedaba como record. Llegar al final tampoco basta en el modo frases,
-    porque saltandolas todas con Tab se llega igual: hace falta haber escrito
-    alguna entera. El contrarreloj ya mide siempre el tiempo completo.
+    porque saltandolas con Tab se llega igual: hace falta haber escrito al menos
+    la mitad de las elegidas. Con menos, una partida de diez en la que solo se
+    escribe la primera competiria con las de diez de verdad. El contrarreloj ya mide siempre el tiempo completo.
     """
-    return reached_end and (timed or completed_phrases > 0)
+    return reached_end and (timed or (completed_phrases > 0 and completed_phrases * 2 >= phrase_target))
 
 
 def accuracy_percent(keystrokes: int, correct_chars: int) -> float:

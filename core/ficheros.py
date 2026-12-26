@@ -1,4 +1,4 @@
-"""Escritura atomica de ficheros JSON.
+"""Lectura, escritura atomica y rescate de ficheros JSON.
 
 La usan el historial y los ajustes: los dos se reescriben enteros en cada
 guardado, asi que un corte a mitad de escritura no puede dejar un JSON a medias
@@ -10,6 +10,37 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+
+
+def read_json(path: Path) -> object:
+    """Lee un JSON. Levanta `OSError` o `ValueError` si no se puede.
+
+    Con `utf-8-sig` y no `utf-8` porque el Bloc de notas o PowerShell pueden
+    guardar el fichero con BOM: el contenido esta entero, y sin esto se tomaba
+    por estropeado.
+    """
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def quarantine_file(path: Path) -> Path | None:
+    """Aparta un fichero ilegible como `.bak` y devuelve la copia.
+
+    No se borra nada: el fichero estropeado se puede abrir a mano y casi
+    siempre queda dentro la mayor parte de los datos. Y al quitarlo de en
+    medio, el siguiente guardado crea un fichero nuevo en vez de
+    escribir encima del unico ejemplar que quedaba. Si ya habia una copia de
+    otra vez no se pisa: la nueva lleva numero (`.bak2`, `.bak3`...).
+    """
+    backup_path = path.with_name(f"{path.name}.bak")
+    number = 2
+    while backup_path.exists():
+        backup_path = path.with_name(f"{path.name}.bak{number}")
+        number += 1
+    try:
+        os.replace(path, backup_path)
+    except OSError:
+        return None
+    return backup_path
 
 
 def write_json_atomic(path: Path, data: object) -> None:

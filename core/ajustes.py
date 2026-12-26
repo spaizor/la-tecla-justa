@@ -4,23 +4,22 @@ Las frases vistas son cosa de `core/sorteo.py`; aqui viven el objetivo, las
 preferencias y la lectura y escritura del fichero.
 
 Es el unico fichero de ajustes del juego y lo escribe el programa, no la mano,
-asi que la lectura es defensiva sin mas: un fichero que falta o no se entiende
-es un juego sin objetivo y sin frases vistas. Aqui no se aparta como `.bak` lo
-ilegible, a diferencia del historial: lo unico que se pierde es un par de
-numeros que se vuelven a escribir en un momento y alguna frase repetida.
+asi que la lectura de cada valor es defensiva: lo que no se entiende se queda
+como de serie. Pero el fichero entero **no se puede perder en silencio**: guarda
+las frases completadas, que son semanas de juego. Si no se puede leer se aparta
+como `.bak`, igual que el historial, en vez de escribir encima.
 
 El fichero es un diccionario para que cada ajuste toque solo su clave y deje el
 resto: `with_goal`, `with_preferences` y `with_seen` hacen eso, y quien escribe
-relee antes.
+relee antes con `settings_to_update`.
 """
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from core.ficheros import write_json_atomic
+from core.ficheros import quarantine_file, read_json, write_json_atomic
 from core.frases import PHRASE_LEVELS
 
 # Lo que se puede elegir en la ventana principal. Vive aqui y no en la interfaz
@@ -53,13 +52,46 @@ def valid_goal(ppm: float, accuracy: float) -> bool:
     )
 
 
-def read_settings(path: Path) -> dict:
-    """Lee los ajustes. Un fichero que falta o no se entiende da `{}`."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+class UnreadableSettings(Exception):
+    """El fichero de ajustes existe pero no se puede interpretar."""
+
+
+def load_settings(path: Path) -> dict:
+    """Lee los ajustes. Sin fichero da `{}`; si existe y no se entiende, levanta."""
+    if not path.exists():
         return {}
-    return data if isinstance(data, dict) else {}
+    try:
+        data = read_json(path)
+    except (OSError, ValueError) as exc:
+        raise UnreadableSettings(str(exc)) from exc
+    if not isinstance(data, dict):
+        raise UnreadableSettings("el fichero no contiene un diccionario de ajustes")
+    return data
+
+
+def read_settings(path: Path) -> dict:
+    """Lectura solo para consultar: lo que falta o no se entiende da `{}`.
+
+    Para volver a guardar hay que usar `settings_to_update`: escribir encima de
+    un `{}` que viene de un fichero estropeado borraria lo que tuviera.
+    """
+    try:
+        return load_settings(path)
+    except UnreadableSettings:
+        return {}
+
+
+def settings_to_update(path: Path) -> dict:
+    """Ajustes sobre los que escribir. Si estan estropeados, los aparta antes.
+
+    Levanta `OSError` si no se pueden apartar: mejor no guardar que pisarlos.
+    """
+    try:
+        return load_settings(path)
+    except UnreadableSettings as exc:
+        if quarantine_file(path) is None:
+            raise OSError(f"ajustes ilegibles y sin poder apartarlos: {exc}") from exc
+        return {}
 
 
 def save_settings(path: Path, settings: dict) -> None:

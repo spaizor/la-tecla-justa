@@ -12,6 +12,7 @@ dist/
 historial_partidas.json
 historial_partidas.json.bak*
 ajustes.json
+ajustes.json.bak*
 *.tmp
 
 # Registro de la aplicacion

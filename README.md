@@ -1,5 +1,7 @@
 # La Tecla Justa
 
+*[English version](README.en.md)*
+
 **Juego de mecanografía para Windows.** Practica velocidad y precisión escribiendo frases en
 español. Aquí solo escribe la tecla justa: si te equivocas, el fallo se apunta, el carácter
 destella en rojo y el cursor no avanza hasta que aciertes. No hay retroceso, así que un error
@@ -62,15 +64,16 @@ Las partidas que se ven son datos de ejemplo.
 ### Ver cómo vas
 
 - **Métricas en vivo**: palabras por minuto (ppm), precisión, errores y pulsaciones totales.
-- **Resumen al terminar**: avisa si la partida es un récord en su modo, nivel y variante de
-  tildes, dice si has cumplido tu objetivo (o qué te ha faltado) y lista las tres teclas que más
-  has fallado.
+- **Resumen al terminar**: avisa si la partida es un récord entre las de su mismo modo, nivel,
+  variante de tildes y longitud (número de frases o duración), dice si has cumplido tu objetivo
+  (o qué te ha faltado) y lista las tres teclas que más has fallado.
 - **Historial**: guarda las últimas doscientas partidas con su fecha, modo, nivel, ppm,
   precisión, errores, frases y duración. La tabla muestra las veinte últimas. Tu mejor partida
-  de cada modo, nivel y variante de tildes se conserva aunque sea más antigua.
-- **Partidas incompletas**: las que cortas con *Finalizar*, con Esc o cerrando la ventana, o aquellas en las que saltas
-  todas las frases, se guardan marcadas con un asterisco y no cuentan para récords, medias ni
-  objetivo.
+  de cada modo, nivel, variante de tildes y longitud se conserva aunque sea más antigua.
+  Las que llegan a tu objetivo actual salen en amarillo.
+- **Partidas incompletas**: las que cortas con *Finalizar*, con Esc o cerrando la ventana, o
+  aquellas en las que saltas más de la mitad de las frases, se guardan marcadas con un asterisco y
+  no cuentan para récords, medias ni objetivo.
 - **Ventana de progresión**: grafica el ritmo y la precisión partida a partida, cada uno con su
   escala, con la media de las cinco últimas, la tendencia y un desglose de medias y mejores
   marcas por modo, nivel y tildes. Se puede filtrar por las tres cosas, porque el ritmo en *Fácil*
@@ -137,8 +140,8 @@ programa (junto a `main.py` o al `.exe`):
   `historial_partidas.json.bak` (con un número si ya había otro) y el juego avisa al abrir, en vez
   de sobrescribirlo.
 - `ajustes.json`: tu objetivo, lo último que elegiste, las frases que ya han salido y las que has
-  completado. Si lo borras, se pierden el objetivo y lo elegido y las frases vuelven a empezar, nada
-  más.
+  completado. Si lo borras, se pierde todo eso y las frases vuelven a empezar. Si llega estropeado,
+  se aparta como `ajustes.json.bak` y el juego avisa al abrir, igual que con el historial.
 - `info.log`: registro de actividad (aperturas, cierres, partidas y errores), para averiguar
   qué ha pasado si algo falla.
 
@@ -213,6 +216,7 @@ de las pulsaciones correctas, con la convención estándar de 5 pulsaciones por 
 
 ## Historial de versiones
 
+- **1.1** (26-12-2026): las partidas que llegan al objetivo salen en amarillo en la tabla del historial. Records separados por numero de frases o duracion. En el modo frases hay que escribir al menos la mitad de las elegidas para que la partida cuente. Unos ajustes estropeados se apartan y se avisa, sin perder las frases completadas. Tab salta una sola frase aunque se deje pulsado. Al acabarse las frases pendientes ya no se olvidan las demas que habian salido. Corregida una tilde en una frase. README en ingles.
 - **1.0** (13-12-2026): primera version con descarga del .exe. Con la partida en marcha se apagan los botones del historial y la etiqueta de version.
 - **0.8** (29-11-2026): se recuerdan modo, nivel, frases, duracion y casillas entre aperturas. Filtro de tildes en la progresion, con el desglose separado. Avisos de Bloq Mayus y de que las teclas no llegan al juego. Solo se puede abrir una ventana por carpeta. Cerrar a mitad de partida la guarda como incompleta. Una tecla muerta con una letra que no la admite cuenta como fallo. Escape cierra las ventanas emergentes y el .exe ocupa menos.
 - **0.7** (29-11-2026): las ventanas caben en pantallas de 1280x720 y, en las mas pequenas, se reduce todo para que quepa. Compatible con el escalado de Windows, para que el texto no se vea borroso. La ventana principal se compacta si es baja. Tildes en toda la interfaz.

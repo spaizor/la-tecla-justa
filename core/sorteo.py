@@ -56,7 +56,9 @@ def pick_phrase(
     available = [index for index in range(len(pool)) if index not in exclude] or list(range(len(pool)))
     fresh = [index for index in available if index not in seen and pool[index] != current]
     if not fresh:
-        seen = frozenset()
+        # Solo se olvidan las que podian salir: con la casilla de pendientes, las
+        # completadas siguen vistas y al desmarcarla la vuelta sigue donde iba.
+        seen = seen - frozenset(available)
         fresh = [index for index in available if pool[index] != current] or available
     index = rng.choice(fresh)
     return index, seen | {index}

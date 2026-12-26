@@ -34,6 +34,7 @@ def make_record(ppm: float, accuracy: str, mode: str = "Frases", level: str = "N
         "ppm": f"{ppm:.1f}",
         "ppm_value": ppm,
         "errors": errors,
+        "length": 3,
     }
 
 
@@ -60,8 +61,8 @@ class TestRecordConPartidasCortadas(unittest.TestCase):
     def test_una_partida_cortada_no_es_el_record(self):
         cortada = {**make_record(240.0, "100%"), "accents": False, "completed": False}
         buena = {**make_record(50.0, "95%"), "accents": False}
-        self.assertEqual(previous_best([cortada, buena], "Frases", "Normal", False), 50.0)
-        self.assertIsNone(previous_best([cortada], "Frases", "Normal", False))
+        self.assertEqual(previous_best([cortada, buena], "Frases", "Normal", False, 3), 50.0)
+        self.assertIsNone(previous_best([cortada], "Frases", "Normal", False, 3))
 
 
 class TestFiltros(unittest.TestCase):
@@ -223,12 +224,19 @@ class TestRecord(unittest.TestCase):
         ]
 
     def test_compara_con_el_mismo_modo_nivel_y_tildes(self):
-        self.assertAlmostEqual(previous_best(self.records, "Frases", "Normal", False), 50.0)
-        self.assertAlmostEqual(previous_best(self.records, "Frases", "Normal", True), 55.0)
+        self.assertAlmostEqual(previous_best(self.records, "Frases", "Normal", False, 3), 50.0)
+        self.assertAlmostEqual(previous_best(self.records, "Frases", "Normal", True, 3), 55.0)
+
+    def test_cada_longitud_tiene_su_record(self):
+        corta = {**make_record(90.0, "95%"), "accents": False, "length": 1}
+        records = [corta, *self.records]
+        self.assertAlmostEqual(previous_best(records, "Frases", "Normal", False, 3), 50.0)
+        self.assertAlmostEqual(previous_best(records, "Frases", "Normal", False, 1), 90.0)
+        self.assertIsNone(previous_best(records, "Frases", "Normal", False, 10))
 
     def test_sin_partidas_del_grupo_no_hay_record_que_batir(self):
-        self.assertIsNone(previous_best(self.records, "Contrarreloj", "Normal", False))
-        self.assertIsNone(previous_best([], "Frases", "Normal", False))
+        self.assertIsNone(previous_best(self.records, "Contrarreloj", "Normal", False, 3))
+        self.assertIsNone(previous_best([], "Frases", "Normal", False, 3))
 
 
 class TestObjetivo(unittest.TestCase):

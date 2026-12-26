@@ -108,6 +108,14 @@ class TestFrasesPendientes(unittest.TestCase):
             drawn.append(index)
         self.assertEqual(sorted(drawn), [4, 5, 6, 7, 8, 9])
 
+    def test_repetir_las_pendientes_no_olvida_las_demas(self):
+        """Al desmarcar la casilla la vuelta tiene que seguir donde iba."""
+        pool = tuple(str(n) for n in range(10))
+        exclude = frozenset(range(7))
+        _, seen = pick_phrase(pool, frozenset({0, 1, 2, 7, 8, 9}), "9", random.Random(1), exclude=exclude)
+        self.assertLessEqual({0, 1, 2}, seen)
+        self.assertEqual(len(seen), 4)
+
     def test_con_una_sola_pendiente_se_repite(self):
         pool = ("a", "b", "c")
         index, _ = pick_phrase(pool, frozenset({2}), "c", random.Random(0), exclude=frozenset({0, 1}))

@@ -19,13 +19,17 @@ from core.ajustes import (
     PHRASE_COUNTS,
     Goal,
     Preferences,
+    UnreadableSettings,
     goal_from_settings,
+    load_settings,
     preferences_from_settings,
     read_settings,
     save_settings,
+    settings_to_update,
     with_preferences,
 )
 from core.estadisticas import key_label, key_totals, meets_goal, most_missed, previous_best, record_accuracy
+from core.ficheros import quarantine_file
 from core.frases import PHRASE_LEVELS, level_key, level_label, phrase_variant, phrases_for
 from core.historial import (
     HISTORY_LIMIT,
@@ -36,7 +40,6 @@ from core.historial import (
     history_ppm,
     is_complete,
     mode_label,
-    quarantine_history,
     read_history,
     record_from_result,
     save_history,
@@ -117,9 +120,13 @@ class TypingGameApp(tk.Tk):
         self._set_icon()
 
         self.history_path = HISTORY_PATH
-        self.history_data, self.history_warning = self._load_history()
+        self.history_data, history_warning = self._load_history()
 
-        settings = read_settings(SETTINGS_PATH)
+        # Con los ajustes ilegibles y sin poder apartarlos no se guarda nada en
+        # ellos: seria escribir un juego de cero encima de lo que tengan.
+        self.settings_blocked = False
+        settings, settings_warning = self._load_settings()
+        self.load_warnings = [text for text in (history_warning, settings_warning) if text]
         # Lo ultimo que se sabe guardado, para no escribir al cerrar si no cambia.
         self.saved_preferences = preferences_from_settings(settings)
         self.mode_var = tk.StringVar(value=self.saved_preferences.mode)
@@ -177,6 +184,8 @@ class TypingGameApp(tk.Tk):
         # arrancar la partida en `pending_session`, como el resto de ajustes.
         self.done_phrases = done_from_settings(settings)
         self.pending_session = False
+        # Tab sigue pulsado desde el ultimo salto (ver `_on_skip_phrase`).
+        self.tab_held = False
         self.current_index = -1
         # Bloque que se ha completado entero en la partida en curso, para avisar al final.
         self.completed_block = ""
@@ -189,10 +198,10 @@ class TypingGameApp(tk.Tk):
         self._render_phrase()
         self._refresh_history_view()
         self._update_mode_state()
-        if self.history_warning:
+        if self.load_warnings:
             # Con `after` en vez de aqui mismo: el aviso es modal y la ventana
             # todavia no esta dibujada, asi que saldria sobre un hueco gris.
-            self.after(0, self._warn_broken_history)
+            self.after(0, self._warn_broken_files)
         if not can_write(APP_DIR):
             self.after(0, self._warn_read_only)
 
@@ -227,7 +236,7 @@ class TypingGameApp(tk.Tk):
         try:
             return read_history(self.history_path), ""
         except UnreadableHistory as exc:
-            backup = quarantine_history(self.history_path)
+            backup = quarantine_file(self.history_path)
             log_warning("HISTORIAL_NO_LEIDO", f"{self.history_path} | {exc} | copia={backup or 'no'}")
             if backup is None:
                 return [], (
@@ -243,10 +252,37 @@ class TypingGameApp(tk.Tk):
                 "recuperar lo que hubiera dentro."
             )
 
-    def _warn_broken_history(self) -> None:
-        """Avisa en pantalla de que el historial guardado no se pudo leer."""
-        messagebox.showwarning(APP_TITLE, self.history_warning)
-        self.history_warning = ""
+    def _load_settings(self) -> tuple[dict, str]:
+        """Carga los ajustes y aparta el fichero si no se puede leer.
+
+        Por lo mismo que el historial: dentro van las frases completadas, y la
+        primera partida que se termine lo reescribe.
+        """
+        try:
+            return load_settings(SETTINGS_PATH), ""
+        except UnreadableSettings as exc:
+            backup = quarantine_file(SETTINGS_PATH)
+            log_warning("AJUSTES_NO_LEIDOS", f"{SETTINGS_PATH} | {exc} | copia={backup or 'no'}")
+            if backup is None:
+                self.settings_blocked = True
+                return {}, (
+                    "Los ajustes no se han podido leer y tampoco se ha podido apartar una "
+                    f"copia:\n{SETTINGS_PATH}\n\n"
+                    "Puedes jugar, pero hasta que vuelvas a abrir el juego no se guardarán "
+                    "las frases completadas ni lo que elijas, para no sobrescribir el fichero."
+                )
+            return {}, (
+                "Los ajustes no se han podido leer y se empieza de cero: el objetivo, lo "
+                "elegido y las frases completadas.\n\n"
+                f"El fichero anterior se ha guardado como:\n{backup.name}\n\n"
+                "No se ha borrado nada: puedes abrirlo con un editor de texto para "
+                "recuperar lo que hubiera dentro."
+            )
+
+    def _warn_broken_files(self) -> None:
+        """Avisa en pantalla de los ficheros guardados que no se pudieron leer."""
+        while self.load_warnings:
+            messagebox.showwarning(APP_TITLE, self.load_warnings.pop(0))
 
     def report_callback_exception(self, exc_type, exc_value, exc_tb) -> None:
         """Registra los fallos que ocurren dentro de un callback de Tk.
@@ -431,6 +467,10 @@ class TypingGameApp(tk.Tk):
         # retroceso, ni flechas, ni forma de descuadrar lo escrito.
         self.phrase_text.bind("<KeyPress>", self._on_key_press)
         self.phrase_text.bind("<Tab>", self._on_skip_phrase)
+        # Si se suelta con el foco en otra parte no llega el aviso de soltarla,
+        # asi que perder el foco tambien cuenta como soltarla.
+        for sequence in ("<KeyRelease-Tab>", "<FocusOut>"):
+            self.phrase_text.bind(sequence, self._on_tab_release)
         # El clic da el foco pero no selecciona ni mueve el cursor: la frase no
         # se puede copiar, que seria la forma mas comoda de hacer trampa.
         for sequence in ("<Button-1>", "<B1-Motion>", "<Double-Button-1>"):
@@ -532,6 +572,8 @@ class TypingGameApp(tk.Tk):
         columns = ("fecha", "modo", "ppm", "precision", "errores", "frases", "tiempo")
         self.history_tree = ttk.Treeview(history_frame, columns=columns, show="headings", height=6)
         self.history_tree.grid(row=0, column=0, sticky="nsew")
+        # Las partidas que llegan al objetivo, en el mismo ambar que su aviso.
+        self.history_tree.tag_configure("goal", foreground=theme.WARN)
 
         # La fecha lleva dia y hora y es la que manda en el ancho; el resto son
         # numeros cortos y ahi lo que manda es el encabezado, mas largo que el
@@ -733,7 +775,11 @@ class TypingGameApp(tk.Tk):
                 self.summary_var.set("Sin partidas guardadas todavía.")
             return
 
+        # Con el objetivo de ahora, no con el que hubiera al jugar cada partida:
+        # el registro no lo guarda, y la ventana de progresion cuenta igual.
+        goal = goal_from_settings(read_settings(SETTINGS_PATH))
         for item in visible[:HISTORY_VIEW_LIMIT]:
+            met = goal is not None and is_complete(item) and meets_goal(item, goal.ppm, goal.accuracy)
             mark = "" if is_complete(item) else " *"
             self.history_tree.insert(
                 "",
@@ -750,6 +796,7 @@ class TypingGameApp(tk.Tk):
                     item.get("completed_phrases", "-"),
                     duration_label(item) + mark,
                 ),
+                tags=("goal",) if met else (),
             )
 
         best = max(complete_records(self.history_data), key=history_ppm, default=None)
@@ -964,7 +1011,7 @@ class TypingGameApp(tk.Tk):
         self.last_result = result
         # La mejor marca se busca antes de guardar: despues, la partida nueva
         # estaria en la lista y se compararia consigo misma.
-        best = previous_best(self.history_data, result.mode, result.level, result.accents)
+        best = previous_best(self.history_data, result.mode, result.level, result.accents, result.length)
         self._persist_result(result)
         # Se lee en cada partida y no al arrancar: el objetivo se fija desde la
         # ventana de progresion y tiene que valer sin reabrir el juego.
@@ -1021,8 +1068,13 @@ class TypingGameApp(tk.Tk):
             parts.append(self._pending_message())
         if result.completed and best is not None and result.ppm > best:
             variante = "con tildes" if result.accents else "sin tildes"
+            if result.mode == "Contrarreloj":
+                longitud = f"{result.length} segundos"
+            else:
+                longitud = count_text(result.length, "frase", "frases")
             parts.append(
-                f"Nuevo récord en {result.mode} {level_label(result.level)} {variante} (antes {best:.1f} ppm)."
+                f"Nuevo récord en {result.mode} {level_label(result.level)} {variante}, "
+                f"{longitud} (antes {best:.1f} ppm)."
             )
 
         missed = most_missed(key_totals([record_from_result(result)]))
@@ -1141,7 +1193,7 @@ class TypingGameApp(tk.Tk):
         # cortadas a medias se quedan fuera: falsearian las medias y la linea.
         # Sin ninguna se abre igual: el objetivo y las frases completadas no
         # salen del historial.
-        ProgressWindow(self, records, SETTINGS_PATH)
+        ProgressWindow(self, records, SETTINGS_PATH, on_goal_change=self._refresh_history_view)
 
     def _set_new_phrase(self) -> None:
         """Saca la siguiente frase del bloque sin repetir ninguna de esta vuelta."""
@@ -1176,11 +1228,13 @@ class TypingGameApp(tk.Tk):
 
         Se llama al terminar la partida y no con cada frase, que seria escribir
         en disco mientras tecleas. Se relee el fichero antes para no pisar el
-        objetivo. Si falla solo se apunta: lo peor es alguna frase repetida.
+        objetivo. Si falla solo se apunta en el log.
         """
+        if self.settings_blocked:
+            return
         try:
             preferences = self._preferences()
-            settings = with_seen(read_settings(SETTINGS_PATH), self.seen_phrases)
+            settings = with_seen(settings_to_update(SETTINGS_PATH), self.seen_phrases)
             settings = with_done(settings, self.done_phrases)
             save_settings(SETTINGS_PATH, with_preferences(settings, preferences))
             self.saved_preferences = preferences
@@ -1201,10 +1255,10 @@ class TypingGameApp(tk.Tk):
     def _save_preferences(self) -> None:
         """Guarda lo elegido si ha cambiado desde la ultima vez."""
         preferences = self._preferences()
-        if preferences == self.saved_preferences:
+        if self.settings_blocked or preferences == self.saved_preferences:
             return
         try:
-            save_settings(SETTINGS_PATH, with_preferences(read_settings(SETTINGS_PATH), preferences))
+            save_settings(SETTINGS_PATH, with_preferences(settings_to_update(SETTINGS_PATH), preferences))
             self.saved_preferences = preferences
         except OSError as exc:
             log_exception("ERROR_GUARDANDO_PREFERENCIAS", exc)
@@ -1319,12 +1373,22 @@ class TypingGameApp(tk.Tk):
         return "break"
 
     def _on_skip_phrase(self, _event: tk.Event | None = None) -> str:
-        """Salta la frase actual sin darla por completada."""
+        """Salta la frase actual sin darla por completada.
+
+        Un salto por pulsacion: la autorrepeticion de la tecla mantenida se
+        saltaba varias frases y podia terminar la partida.
+        """
+        repeated, self.tab_held = self.tab_held, True
+        if repeated:
+            return "break"
         if not self.session_active or self.countdown_job is not None:
             return "break"
 
         self._advance_phrase(completed=False)
         return "break"
+
+    def _on_tab_release(self, _event: tk.Event) -> None:
+        self.tab_held = False
 
     def _advance_phrase(self, completed: bool) -> None:
         """Cierra la frase actual y prepara la siguiente, o termina la partida."""
@@ -1387,6 +1451,7 @@ class TypingGameApp(tk.Tk):
         self.metric_vars["pulsaciones"].set(str(self.tally.keystrokes))
 
     def _build_result(self, reached_end: bool) -> SessionResult:
+        timed = self.mode_var.get() == "Contrarreloj"
         elapsed = max(0.1, self.finished_at - self.started_at)
         correct_chars = self.tally.correct_chars
 
@@ -1407,8 +1472,10 @@ class TypingGameApp(tk.Tk):
             completed=session_is_complete(
                 reached_end,
                 self.tally.completed_phrases,
-                timed=self.mode_var.get() == "Contrarreloj",
+                self.phrase_target,
+                timed=timed,
             ),
+            length=self.duration_limit if timed else self.phrase_target,
         )
 
     def _update_metrics_from_result(self, result: SessionResult) -> None:

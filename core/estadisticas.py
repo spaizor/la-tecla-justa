@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from core.frases import PHRASE_LEVELS, level_key
-from core.historial import history_ppm, is_complete, mode_label
+from core.historial import history_ppm, is_complete, mode_label, record_length
 from core.metricas import key_for
 
 # Partidas minimas para que la media movil tenga sentido. Con menos, la linea
@@ -206,16 +206,21 @@ def trend(values: list[float], window: int = SMOOTH_WINDOW) -> float:
     return sum(recent) / len(recent) - sum(previous) / len(previous)
 
 
-def previous_best(records: list[dict], mode: str, level: str, accents: bool) -> float | None:
-    """Mejor ppm guardado en el mismo modo, nivel y variante de tildes.
+def previous_best(records: list[dict], mode: str, level: str, accents: bool, length: int) -> float | None:
+    """Mejor ppm guardado en el mismo modo, nivel, variante de tildes y longitud.
 
     Es contra lo que se mide si una partida recien jugada es un record, asi que
     se llama antes de guardarla. Las tildes cuentan: las teclas muertas bajan
-    mucho el ritmo, y un record sin tildes no se bate escribiendo con ellas. `None` si no hay
+    mucho el ritmo, y un record sin tildes no se bate escribiendo con ellas. La longitud
+    tambien (`record_length`): una frase suelta no compite con diez. `None` si no hay
     partidas del grupo, que en la primera no hay nada que batir. Las partidas
     cortadas antes de acabar no cuentan.
     """
-    group = [item for item in filter_records(records, mode, level, accents) if is_complete(item)]
+    group = [
+        item
+        for item in filter_records(records, mode, level, accents)
+        if is_complete(item) and record_length(item) == length
+    ]
     if not group:
         return None
     return max(history_ppm(item) for item in group)

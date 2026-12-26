@@ -10,15 +10,16 @@ from pathlib import Path
 
 from core.frases import PHRASE_LEVELS, PHRASE_VARIANTS, PHRASES, phrase_variant, phrases_for
 from core.ajustes import read_settings
+from core.ficheros import quarantine_file
 from core.historial import (
     UnreadableHistory,
     complete_records,
     history_ppm,
     load_history,
-    quarantine_history,
     read_history,
     record_from_result,
     save_history,
+    record_length,
     trim_history,
 )
 from core.metricas import (
@@ -421,7 +422,7 @@ class FicheroDelHistorialTests(unittest.TestCase):
     def test_apartar_el_historial_conserva_lo_que_habia(self):
         """El fichero roto se renombra: no se borra ni se sobrescribe."""
         self.path.write_text("{esto no es json", encoding="utf-8")
-        backup = quarantine_history(self.path)
+        backup = quarantine_file(self.path)
         self.assertIsNotNone(backup)
         self.assertFalse(self.path.exists())
         self.assertEqual(backup.read_text(encoding="utf-8"), "{esto no es json")
@@ -431,12 +432,16 @@ class FicheroDelHistorialTests(unittest.TestCase):
         copias = []
         for texto in ("{uno", "{dos", "{tres"):
             self.path.write_text(texto, encoding="utf-8")
-            copias.append(quarantine_history(self.path))
+            copias.append(quarantine_file(self.path))
         self.assertEqual([copia.read_text(encoding="utf-8") for copia in copias], ["{uno", "{dos", "{tres"])
         self.assertEqual(
             [copia.name[len(self.path.name) :] for copia in copias],
             [".bak", ".bak2", ".bak3"],
         )
+
+    def test_un_historial_con_bom_se_lee_igual(self):
+        self.path.write_text('[{"mode": "Frases"}]', encoding="utf-8-sig")
+        self.assertEqual(read_history(self.path), [{"mode": "Frases"}])
 
     def test_un_fichero_que_no_es_utf8_tampoco_tumba_el_arranque(self):
         """Los bytes raros fallan al decodificar, antes de llegar al JSON."""
@@ -450,20 +455,44 @@ class PartidasIncompletasTests(unittest.TestCase):
     """Una partida cortada se guarda, pero no cuenta para records ni medias."""
 
     def test_cortarla_antes_de_acabar_no_cuenta(self):
-        self.assertFalse(session_is_complete(False, 3, timed=False))
-        self.assertFalse(session_is_complete(False, 3, timed=True))
+        self.assertFalse(session_is_complete(False, 3, 3, timed=False))
+        self.assertFalse(session_is_complete(False, 3, 0, timed=True))
 
     def test_llegar_al_final_saltandolo_todo_tampoco(self):
         """Con Tab se llega al final del modo frases sin escribir ninguna."""
-        self.assertFalse(session_is_complete(True, 0, timed=False))
-        self.assertTrue(session_is_complete(True, 1, timed=False))
+        self.assertFalse(session_is_complete(True, 0, 1, timed=False))
+        self.assertTrue(session_is_complete(True, 1, 1, timed=False))
+
+    def test_hace_falta_escribir_la_mitad_de_las_elegidas(self):
+        for elegidas, minimo in ((1, 1), (3, 2), (5, 3), (10, 5)):
+            with self.subTest(elegidas=elegidas):
+                self.assertTrue(session_is_complete(True, minimo, elegidas, timed=False))
+                self.assertFalse(session_is_complete(True, minimo - 1, elegidas, timed=False))
 
     def test_el_contrarreloj_agotado_cuenta_aunque_no_acabes_ninguna(self):
-        self.assertTrue(session_is_complete(True, 0, timed=True))
+        self.assertTrue(session_is_complete(True, 0, 0, timed=True))
 
     def test_las_partidas_antiguas_cuentan_como_completas(self):
         antigua, cortada = {"ppm_value": 40.0}, {"ppm_value": 240.0, "completed": False}
         self.assertEqual(complete_records([cortada, antigua]), [antigua])
+
+
+class LongitudDeLaPartidaTests(unittest.TestCase):
+    def test_la_guardada_manda(self):
+        self.assertEqual(record_length({"mode": "Frases", "length": 10, "completed_phrases": 6}), 10)
+
+    def test_en_las_antiguas_se_deduce(self):
+        for escritas, longitud in ((1, 1), (2, 3), (3, 3), (4, 5), (10, 10), (0, None), (11, None)):
+            with self.subTest(escritas=escritas):
+                self.assertEqual(record_length({"mode": "Frases", "completed_phrases": escritas}), longitud)
+        for segundos, longitud in ((30.1, 30), (60.1, 60), (120.0, 120), (45.0, None)):
+            with self.subTest(segundos=segundos):
+                self.assertEqual(record_length({"mode": "Contrarreloj", "duration_seconds": segundos}), longitud)
+
+    def test_un_registro_raro_no_rompe(self):
+        for raro in ({}, {"length": "tres"}, {"length": True}, {"mode": "Contrarreloj", "duration_seconds": "x"}):
+            with self.subTest(raro=raro):
+                self.assertIsNone(record_length(raro))
 
 
 class RecorteDelHistorialTests(unittest.TestCase):
@@ -490,6 +519,11 @@ class RecorteDelHistorialTests(unittest.TestCase):
         partidas = [self._partida(40.0)] * 5 + [self._partida(20.0, "Dificil"), self._partida(90.0)]
         recortadas = trim_history(partidas, limit=3)
         self.assertEqual([history_ppm(item) for item in recortadas], [40.0, 20.0, 90.0])
+
+    def test_cada_longitud_conserva_el_suyo(self):
+        partidas = [self._partida(40.0, length=3)] * 5 + [self._partida(30.0, length=10)]
+        recortadas = trim_history(partidas, limit=3)
+        self.assertEqual([history_ppm(item) for item in recortadas], [40.0, 40.0, 30.0])
 
     def test_una_partida_cortada_no_ocupa_el_sitio_del_record(self):
         partidas = [self._partida(40.0)] * 5 + [self._partida(240.0, completed=False)]

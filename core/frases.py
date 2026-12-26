@@ -1573,7 +1573,7 @@ PHRASES: dict[str, dict[str, tuple[str, ...]]] = {
             "El lote #A-45 sumó 3.120 unidades en 2 h 15 min de trabajo.",
             "Ruta: D:\\proyectos\\2026\\informe_final.docx (copia de seguridad).",
             "La media fue 68,7 ppm con un 94% de aciertos y solo 6 errores.",
-            'Ejecuta: git commit -m "versión 2.4" y despues git push origin master.',
+            'Ejecuta: git commit -m "versión 2.4" y después git push origin master.',
             "El pedido nº 7781 se envió el 03/09/2026 desde el almacén B-4.",
             "Suma: (12 + 8) * 3 = 60; resta después 15 y anota el resultado.",
             "Usuario: admin_2026; clave temporal: Tk#93!zQ (caduca en 48 h).",

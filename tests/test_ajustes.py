@@ -12,10 +12,13 @@ from pathlib import Path
 from core.ajustes import (
     Goal,
     Preferences,
+    UnreadableSettings,
     goal_from_settings,
+    load_settings,
     preferences_from_settings,
     read_settings,
     save_settings,
+    settings_to_update,
     valid_goal,
     with_goal,
     with_preferences,
@@ -38,6 +41,26 @@ class TestFicheroDeAjustes(unittest.TestCase):
         self.assertEqual(read_settings(self.path), {})
         self.path.write_text("[1, 2]", encoding="utf-8")
         self.assertEqual(read_settings(self.path), {})
+
+    def test_con_bom_se_lee_igual(self):
+        """El Bloc de notas y PowerShell pueden anadirlo al guardar."""
+        self.path.write_text('{"frases_completadas": {"Facil|sin_tildes": [1]}}', encoding="utf-8-sig")
+        self.assertEqual(load_settings(self.path), {"frases_completadas": {"Facil|sin_tildes": [1]}})
+
+    def test_un_fichero_ilegible_se_distingue_de_uno_que_no_existe(self):
+        self.assertEqual(load_settings(self.path), {})
+        for contenido in ("{esto no es json", "[1, 2]", ""):
+            with self.subTest(contenido=contenido):
+                self.path.write_text(contenido, encoding="utf-8")
+                with self.assertRaises(UnreadableSettings):
+                    load_settings(self.path)
+
+    def test_antes_de_escribir_encima_se_aparta_lo_ilegible(self):
+        self.path.write_text("{a medias", encoding="utf-8")
+        save_settings(self.path, with_goal(settings_to_update(self.path), Goal(60.0, 97.0)))
+        copia = self.path.with_name("ajustes.json.bak")
+        self.assertEqual(copia.read_text(encoding="utf-8"), "{a medias")
+        self.assertEqual(goal_from_settings(load_settings(self.path)), Goal(60.0, 97.0))
 
     def test_el_objetivo_guardado_se_vuelve_a_leer_igual(self):
         save_settings(self.path, with_goal({}, Goal(60.0, 97.5)))

@@ -11,6 +11,7 @@ matplotlib por una linea y unos ejes multiplicaria el `.exe` por diez.
 from __future__ import annotations
 
 import tkinter as tk
+from collections.abc import Callable
 from pathlib import Path
 from tkinter import messagebox, ttk
 
@@ -21,6 +22,7 @@ from core.ajustes import (
     goal_from_settings,
     read_settings,
     save_settings,
+    settings_to_update,
     valid_goal,
     with_goal,
 )
@@ -126,12 +128,20 @@ def scale_for(values: list[float]) -> tuple[float, float]:
 class ProgressWindow(tk.Toplevel):
     """Grafica de evolucion y desglose por modo y dificultad."""
 
-    def __init__(self, parent: tk.Misc, records: list[dict], settings_path: Path) -> None:
+    def __init__(
+        self,
+        parent: tk.Misc,
+        records: list[dict],
+        settings_path: Path,
+        on_goal_change: Callable[[], None],
+    ) -> None:
         super().__init__(parent)
         # Una copia: la ventana filtra y ordena a su aire y no debe tocar el
         # historial vivo de la aplicacion.
         self.records = list(records)
         self.settings_path = settings_path
+        # La tabla de la ventana principal colorea las partidas segun el objetivo.
+        self.on_goal_change = on_goal_change
         settings = read_settings(settings_path)
         self.goal = goal_from_settings(settings)
         self.done_phrases = done_from_settings(settings)
@@ -523,8 +533,8 @@ class ProgressWindow(tk.Toplevel):
         Se relee el fichero antes de escribir para no pisar otros ajustes que
         pudiera tener: `with_goal` solo toca la clave del objetivo.
         """
-        settings = with_goal(read_settings(self.settings_path), goal)
         try:
+            settings = with_goal(settings_to_update(self.settings_path), goal)
             save_settings(self.settings_path, settings)
         except OSError as exc:
             log_exception("ERROR_GUARDANDO_AJUSTES", exc)
@@ -537,6 +547,7 @@ class ProgressWindow(tk.Toplevel):
             self.goal_ppm_var.set(format_number(goal.ppm))
             self.goal_accuracy_var.set(format_number(goal.accuracy))
         self._refresh()
+        self.on_goal_change()
         return True
 
     def _goal_value(self, kind: str) -> float | None:

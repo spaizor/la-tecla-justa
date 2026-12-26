@@ -7,18 +7,17 @@ empieza de cero.
 Pero empezar de cero **no puede significar perder lo que habia**: el historial
 es el unico dato que guarda el juego, y la primera partida que se termine lo
 reescribe entero. Por eso un fichero ilegible se aparta como `.bak` en vez de
-quedarse ahi esperando a que lo pisen (`quarantine_history`), y el guardado es
+quedarse ahi esperando a que lo pisen (`quarantine_file`), y el guardado es
 atomico (`save_history`), para que un corte a mitad de escritura no sea lo que
 lo estropee.
 """
 
 from __future__ import annotations
 
-import json
-import os
 from pathlib import Path
 
-from core.ficheros import write_json_atomic
+from core.ajustes import DURATIONS, MODES, PHRASE_COUNTS
+from core.ficheros import read_json, write_json_atomic
 from core.metricas import SessionResult
 
 # El fichero guarda mucho mas de lo que cabe en la tabla: la ventana de
@@ -50,7 +49,7 @@ def read_history(path: Path) -> list[dict]:
     if not path.exists():
         return []
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = read_json(path)
     except (OSError, ValueError) as exc:
         # `ValueError` y no solo `JSONDecodeError`: un fichero con bytes que no
         # son UTF-8 falla antes, al decodificar, y tumbaba el arranque.
@@ -70,27 +69,6 @@ def load_history(path: Path) -> list[dict]:
         return read_history(path)
     except UnreadableHistory:
         return []
-
-
-def quarantine_history(path: Path) -> Path | None:
-    """Aparta un historial ilegible como `.bak` y devuelve la copia.
-
-    No se borra nada: el fichero estropeado se puede abrir a mano y casi
-    siempre queda dentro la mayor parte de las partidas. Y al quitarlo de en
-    medio, el guardado de la siguiente partida crea un fichero nuevo en vez de
-    escribir encima del unico ejemplar que quedaba. Si ya habia una copia de
-    otra vez no se pisa: la nueva lleva numero (`.bak2`, `.bak3`...).
-    """
-    backup_path = path.with_name(f"{path.name}.bak")
-    number = 2
-    while backup_path.exists():
-        backup_path = path.with_name(f"{path.name}.bak{number}")
-        number += 1
-    try:
-        os.replace(path, backup_path)
-    except OSError:
-        return None
-    return backup_path
 
 
 def save_history(path: Path, records: list[dict]) -> None:
@@ -115,22 +93,54 @@ def complete_records(records: list[dict]) -> list[dict]:
     return [item for item in records if is_complete(item)]
 
 
+def record_length(record: dict) -> int | None:
+    """Longitud elegida para la partida: frases, o segundos en contrarreloj.
+
+    Los records se comparan entre partidas de la misma longitud, porque en las
+    cortas es mucho mas facil sacar un ritmo alto. Las guardadas antes de que
+    existiera el campo se deducen: en contrarreloj, de lo que duraron; en
+    frases, de las que se escribieron, subiendo a la opcion siguiente si se
+    salto alguna (cuatro escritas son de una partida de cinco). `None` si no
+    hay de donde sacarla.
+    """
+    length = record.get("length")
+    if isinstance(length, int) and not isinstance(length, bool) and length > 0:
+        return length
+    try:
+        if record.get("mode") == MODES[1]:
+            seconds = float(record["duration_seconds"])
+            # Una partida agotada se pasa de su limite unas decimas, no mas.
+            return next((int(item) for item in DURATIONS if int(item) <= seconds <= int(item) + 2), None)
+        phrases = int(record["completed_phrases"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if phrases <= 0:
+        return None
+    return next((int(item) for item in PHRASE_COUNTS if phrases <= int(item)), None)
+
+
 def trim_history(records: list[dict], limit: int = HISTORY_LIMIT) -> list[dict]:
     """Recorta a las ultimas `limit` partidas sin perder ningun record.
 
-    La mejor partida de cada modo, nivel y variante de tildes se conserva por
-    antigua que sea: si se cayera por abajo, una marca peor se anunciaria como
-    record. Las que se van son las mas antiguas de las demas, y el orden no
-    cambia. Los grupos son doce como mucho, asi que siempre sobra sitio.
+    La mejor partida de cada modo, nivel, variante de tildes y longitud se
+    conserva por antigua que sea: si se cayera por abajo, una marca peor se
+    anunciaria como record. Las que se van son las mas antiguas de las demas, y
+    el orden no cambia. Los grupos son unos cincuenta como mucho, asi que
+    siempre sobra sitio.
     """
     if len(records) <= limit:
         return list(records)
 
-    best: dict[tuple[str, str, bool], int] = {}
+    best: dict[tuple[str, str, bool, int | None], int] = {}
     for index, item in enumerate(records):
         if not is_complete(item):
             continue
-        key = (str(item.get("mode", "")), str(item.get("level", "")), item.get("accents") is True)
+        key = (
+            str(item.get("mode", "")),
+            str(item.get("level", "")),
+            item.get("accents") is True,
+            record_length(item),
+        )
         if key not in best or history_ppm(item) > history_ppm(records[best[key]]):
             best[key] = index
 
@@ -207,6 +217,7 @@ def record_from_result(result: SessionResult) -> dict:
         "ppm": f"{result.ppm:.1f}",
         "ppm_value": round(result.ppm, 3),
         "completed_phrases": result.completed_phrases,
+        "length": result.length,
         "completed": result.completed,
         "key_presses": dict(sorted(result.key_presses.items())),
         "key_misses": dict(sorted(result.key_misses.items())),
