@@ -1,0 +1,54 @@
+/* Recreativa: pixeles sobre fondo oscuro y una carrera contra el fantasma de tu record. */
+/* En Jersey 15 el 6 y el 8 se confunden si no son enormes: sus cifras quedan solo para
+   el resultado y la cuenta atras, y las demas salen de VT323. */
+@font-face{font-family:"Jersey 15";src:url(../fuentes/Jersey15.woff2) format("woff2")}
+@font-face{font-family:"Jersey sin cifras";src:url(../fuentes/Jersey15.woff2) format("woff2");unicode-range:U+0-2F,U+3A-FFFF}
+@font-face{font-family:VT323;src:url(../fuentes/VT323.woff2) format("woff2")}
+[data-style=recreativa]{
+  color-scheme:dark;
+  --back:#220a2b;--card:#4b1c59;--edge:#31103c;
+  --ink:#fff0d9;--soft:#dcb8e0;--rest:#c9a5d0;
+  --main:#ff6b94;--main-edge:#b83461;--main-ink:#220a2b;
+  --sel:#6fe8d2;--sel-edge:#2f9a88;--sel-ink:#220a2b;
+  --ok:#6fe8d2;--ok-back:#6fe8d2;--bad:#ff8a5c;--bad-text:#ffb391;
+  --tray:#31103c;--round:0rem;--mascot-edge:#ff6b94;--gold:#ffe08a;
+  --font:VT323,Consolas,monospace;--phrase-font:VT323,Consolas,monospace;--phrase-weight:400;
+  /* Estas letras son mas menudas: se agrandan hasta que se ven como las otras. */
+  font-size-adjust:.52;font-synthesis:none;
+}
+/* `.styles` va aparte: cada boton de estilo ensena su propia letra, tambien desde otro estilo. */
+[data-style=recreativa] :is(h1,h2,h3,strong,.figure,button:not([data-style])),.styles [data-style=recreativa]{font-family:"Jersey sin cifras",var(--font)}
+[data-style=recreativa] :is(.mode small,.version){font-family:var(--font)}
+[data-style=recreativa] :is(.big,.countdown){font-family:"Jersey 15",var(--font)}
+[data-style=recreativa] *{--lift:inset 0 -.4rem 0 var(--edge)}
+[data-style=recreativa] body{background:radial-gradient(#ffffff2e .12rem,transparent .15rem) 0 0/5.9rem 4.9rem,radial-gradient(#ff6b9440 .12rem,transparent .15rem) 2.5rem 2.3rem/8.1rem 6.9rem,var(--back)}
+/* Esquinas de pixel. Recortan tambien el contorno del foco, que por eso va por dentro. */
+[data-style=recreativa] :is(button:not([data-style]),.styles [data-style=recreativa],.phrase,.card,.mode,.keyboard,.missed kbd,.keys kbd,.filters .choices,.tip){--dot:.35rem;clip-path:polygon(0 var(--dot),var(--dot) var(--dot),var(--dot) 0,calc(100% - var(--dot)) 0,calc(100% - var(--dot)) var(--dot),100% var(--dot),100% calc(100% - var(--dot)),calc(100% - var(--dot)) calc(100% - var(--dot)),calc(100% - var(--dot)) 100%,var(--dot) 100%,var(--dot) calc(100% - var(--dot)),0 calc(100% - var(--dot)))}
+[data-style=recreativa] :is(.mode>button,.filters button,.remove){clip-path:none}
+[data-style=recreativa] button:focus-visible{outline-offset:-.5rem}
+[data-style=recreativa] :is(.mode.on){outline:0;background:#7a2c75}
+/* Un boton encima de una tarjeta necesita otro color, que aqui no hay sombra que lo separe. */
+[data-style=recreativa] :is(#goal-clear,#dialog-cancel){background:#7a2c75}
+[data-style=recreativa] :is(h2,.logo,.big){color:var(--gold)}
+[data-style=recreativa] .logo{font-size:5.6rem;line-height:.85;text-shadow:.3rem .3rem 0 var(--main-edge)}
+[data-style=recreativa] .big{text-shadow:.35rem .35rem 0 var(--main-edge)}
+[data-style=recreativa] .styles button{box-shadow:inset 0 0 0 .2rem var(--sel)}
+[data-style=recreativa] .phrase{padding:.9rem 1.4rem;line-height:1.2}
+[data-style=recreativa] .streak b{background:repeating-linear-gradient(90deg,var(--gold) 0 .7rem,transparent .7rem .95rem)}
+[data-style=recreativa] .confetti b{font-size:0;width:1.1rem;height:1.1rem}
+
+/* La carrera ocupa el sitio de la mascota. */
+[data-style=recreativa] .stage{grid-template-columns:1fr}
+[data-style=recreativa] .stage>.mascot{display:none}
+[data-style=recreativa] .notice{grid-column:1;margin-top:.5rem}
+[data-style=recreativa] .track{display:grid;gap:.3rem;margin-bottom:1rem}
+.lane{display:grid;grid-template-columns:4.6rem 1fr;align-items:center;gap:.8rem;color:var(--soft);font-size:1.1rem;text-align:right}
+.lane>div{position:relative;height:3.1rem;border-bottom:.3rem dashed #7a2c75}
+.lane>div::after{content:"";position:absolute;right:0;top:.2rem;bottom:0;width:1.2rem;background:repeating-conic-gradient(var(--ink) 0 25%,var(--back) 0 50%) 0 0/1.2rem 1.2rem}
+.runner{position:absolute;bottom:0;width:2.8rem;left:calc(var(--at,0)*(100% - 4.2rem));transition:left .18s linear}
+.rival .runner{opacity:.55}
+[data-style=recreativa] .keyboard{padding:.6rem;gap:.3rem;width:48rem}
+[data-style=recreativa] .keyboard div{gap:.3rem}
+[data-style=recreativa] .keyboard kbd{height:1.95rem}
+/* El borde, del color del fondo: el de las teclas es el mismo que el de las tarjetas. */
+[data-style=recreativa] .countdown{-webkit-text-stroke-color:var(--back)}

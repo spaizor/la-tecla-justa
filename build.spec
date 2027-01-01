@@ -75,28 +75,25 @@ a = Analysis(
     ["main.py"],
     pathex=[str(project_dir)],
     binaries=[],
-    # El README viaja dentro del .exe porque la etiqueta de version lo abre.
-    # Las frases no hace falta incluirlas: son un modulo Python y entran solas.
+    # El README viaja dentro del .exe porque la etiqueta de version lo abre, y
+    # `web/` es la pagina que pinta el juego. Las frases no hace falta
+    # incluirlas: son un modulo Python y entran solas.
     datas=[
         (str(readme_file), "."),
-        # El mismo icono del .exe, para las ventanas: Tk no lo coge solo.
+        # El mismo icono del .exe, para la ventana.
         (str(icon_file), "."),
+        (str(project_dir / "web"), "web"),
     ],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    # OpenSSL: el juego no se conecta a nada, y son 5 MB. `random` y `hashlib`
-    # funcionan sin el con lo que ya trae Python.
-    excludes=["_hashlib", "_ssl"],
+    # El juego no usa Tkinter. OpenSSL no se puede quitar aunque no se conecte a
+    # nada: pywebview importa `ssl` al arrancar y sin el no abre.
+    excludes=["tkinter", "_tkinter"],
     noarchive=False,
     optimize=0,
 )
-
-# Las zonas horarias y los nombres de los meses de Tcl son unos 700 ficheros que
-# solo usa su orden `clock`, y las fechas del juego las pone Python.
-unused_tcl = ("_tcl_data/tzdata/", "_tcl_data/msgs/")
-a.datas = [item for item in a.datas if not item[0].replace("\\", "/").startswith(unused_tcl)]
 
 pyz = PYZ(a.pure)
 
@@ -127,4 +124,17 @@ coll = COLLECT(
     upx=False,
     upx_exclude=[],
     name="La Tecla Justa",
+)
+
+# Windows marca como bajado de internet todo lo que sale de un ZIP descargado, y
+# .NET no carga las DLL marcadas: la ventana no abriria. Este fichero, que tiene
+# que ir junto al `.exe` y no en `_internal`, es como .NET permite aceptarlas.
+(Path(DISTPATH) / "La Tecla Justa" / "La Tecla Justa.exe.config").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    "<configuration>\n"
+    "  <runtime>\n"
+    '    <loadFromRemoteSources enabled="true"/>\n'
+    "  </runtime>\n"
+    "</configuration>\n",
+    encoding="utf-8",
 )

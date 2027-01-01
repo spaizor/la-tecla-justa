@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Nada de fuera: el juego funciona sin internet y no pide nada a nadie. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: 'unsafe-eval'; style-src file: 'unsafe-inline'; font-src file:; img-src file: data:">
+<title>La Tecla Justa</title>
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilos/juguete.css">
+<link rel="stylesheet" href="estilos/recreativa.css">
+<link rel="stylesheet" href="estilos/papel.css">
+<script src="estilos.js"></script>
+</head>
+<body>
+<div class="backdrop" id="backdrop" aria-hidden="true"></div>
+
+<section class="screen" id="home" aria-label="Inicio" hidden>
+  <div class="intro">
+    <h1 class="logo" id="logo" aria-label="La Tecla Justa"></h1>
+    <p>Solo escribe la tecla correcta. Si te equivocas, no avanzas.</p>
+    <div class="mascot" id="home-mascot"></div>
+  </div>
+  <div class="stack">
+    <div class="modes">
+      <div class="mode" data-mode="Frases">
+        <button><svg viewBox="0 0 52 52" aria-hidden="true"><rect x="12" y="4" width="34" height="38" rx="5" fill="var(--sel-edge)"/><rect x="5" y="10" width="34" height="38" rx="5" fill="var(--sel)"/><path d="M12 21h20M12 29h20M12 37h12" stroke="var(--sel-ink)" stroke-width="4"/></svg><strong>Frases</strong><small>Hasta completarlas</small></button>
+        <div class="choices" id="counts" role="group" aria-label="Número de frases"></div>
+      </div>
+      <div class="mode" data-mode="Contrarreloj">
+        <button><svg viewBox="0 0 52 52" aria-hidden="true"><path d="M21 3h10v8H21z" fill="var(--main-edge)"/><circle cx="26" cy="30" r="20" fill="var(--main-edge)"/><circle cx="26" cy="28" r="20" fill="var(--main)"/><circle cx="26" cy="28" r="13" fill="var(--main-ink)"/><path d="M26 19v9l6 5" stroke="var(--main)" stroke-width="4" fill="none"/></svg><strong>Contrarreloj</strong><small>Hasta que se acabe el tiempo</small></button>
+        <div class="choices" id="durations" role="group" aria-label="Segundos"></div>
+      </div>
+    </div>
+    <div class="levels" id="levels" role="group" aria-label="Nivel"></div>
+    <div class="switches">
+      <label><input type="checkbox" id="accents">Escribir con tildes</label>
+      <label><input type="checkbox" id="pending">Solo frases pendientes</label>
+    </div>
+    <button class="main" id="play-button">Jugar</button>
+    <p class="facts" id="facts"></p>
+    <div class="links">
+      <button id="open-history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Historial</button>
+      <button id="open-progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9M14 6h6v6"/></svg>Progresión</button>
+    </div>
+  </div>
+  <button class="version" id="version"></button>
+  <div class="styles">Estilo <div id="styles" role="group" aria-label="Estilo"></div></div>
+</section>
+
+<section class="screen" id="play" aria-label="Partida" hidden>
+  <div class="topbar">
+    <button id="leave">Terminar (Esc)</button>
+    <span class="figure" id="progress"></span>
+    <span class="figure" id="clock"></span>
+    <span class="figure" id="ppm"></span>
+    <span class="streak"><span class="figure" id="streak"></span><i><b id="streak-bar"></b></i></span>
+  </div>
+  <div class="stage">
+    <div class="track" aria-hidden="true">
+      <div class="lane"><span>Tú</span><div><div class="runner" id="runner"></div></div></div>
+      <div class="lane rival" id="rival-lane"><span id="rival-name"></span><div><div class="runner" id="rival"></div></div></div>
+    </div>
+    <div class="mascot" id="play-mascot"></div>
+    <div class="phrase" id="phrase"></div>
+    <p class="notice" id="notice" role="status"></p>
+  </div>
+  <div class="keyboard" id="keyboard" aria-hidden="true"></div>
+  <div class="countdown" id="countdown" hidden></div>
+  <input class="catcher" id="catcher" aria-label="Escribe aquí la frase" autocomplete="off" autocapitalize="off" spellcheck="false">
+</section>
+
+<section class="screen" id="result" aria-label="Resultado" hidden>
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+  <div class="podium">
+    <div class="mascot" id="result-mascot"></div>
+    <h2 id="result-title" tabindex="-1"></h2>
+    <div class="big" id="result-ppm"></div>
+    <p>palabras por minuto</p>
+    <p class="detail" id="result-detail"></p>
+  </div>
+  <div class="stack">
+    <div class="trio">
+      <div class="card"><b id="result-accuracy"></b>Precisión</div>
+      <div class="card"><b id="result-errors"></b><span id="result-errors-label"></span></div>
+      <div class="card"><b id="result-streak"></b>Mejor racha</div>
+    </div>
+    <div class="card" id="marks">
+      <div class="bars" id="bars"></div>
+      <p id="result-record"></p>
+      <p id="result-goal"></p>
+      <p id="result-done"></p>
+    </div>
+    <div class="card" id="missed-card"><h3>Teclas que más has fallado</h3><div class="missed" id="missed"></div></div>
+    <div class="actions"><button class="main" id="again">Otra partida</button><button id="back">Cambiar modo</button></div>
+  </div>
+</section>
+
+<section class="screen sub" id="history" aria-label="Historial" hidden>
+  <header><button class="back">Volver (Esc)</button><h2>Historial</h2><p id="history-note"></p></header>
+  <div class="scroller card" tabindex="-1">
+    <table id="history-table">
+      <thead><tr><th>Fecha</th><th>Partida</th><th>Tildes</th><th>Ppm</th><th>Precisión</th><th>Errores</th><th>Frases</th><th>Tiempo</th><th></th><th></th></tr></thead>
+      <tbody id="history-rows"></tbody>
+    </table>
+    <div class="empty" id="history-empty"><div class="mascot"></div><p>Todavía no hay partidas. Juega una y aparecerá aquí.</p></div>
+  </div>
+</section>
+
+<section class="screen sub" id="progress-screen" aria-label="Progresión" hidden>
+  <header><button class="back">Volver (Esc)</button><h2>Progresión</h2>
+    <div class="filters">
+      <div class="choices" id="filter-mode" role="group" aria-label="Modo"></div>
+      <div class="choices" id="filter-level" role="group" aria-label="Nivel"></div>
+      <div class="choices" id="filter-accents" role="group" aria-label="Tildes"></div>
+    </div>
+  </header>
+  <div class="scroller" tabindex="-1">
+    <div class="overview">
+      <div class="card charts" id="charts" tabindex="0" aria-label="Evolución del ritmo y de la precisión. Con las flechas se recorren las partidas.">
+        <figure><figcaption><h3>Ritmo</h3><span id="trend-ppm"></span></figcaption><svg id="chart-ppm"></svg></figure>
+        <figure><figcaption><h3>Precisión</h3><span id="trend-accuracy"></span></figcaption><svg id="chart-accuracy"></svg></figure>
+        <p class="legend" id="legend"><span><i class="game-key"></i>Cada partida</span><span><i class="mean-key"></i><span id="legend-mean"></span></span><span id="legend-goal"><i class="goal-key"></i>Objetivo</span></p>
+        <div class="empty" id="charts-empty"><div class="mascot"></div><p></p></div>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <div class="stack">
+        <div class="tiles" id="tiles"></div>
+        <form class="card goal" id="goal-form">
+          <h3>Tu objetivo</h3>
+          <div class="goal-fields">
+            <input id="goal-ppm" inputmode="decimal" autocomplete="off" aria-label="Ritmo en ppm"><span>ppm con</span>
+            <input id="goal-accuracy" inputmode="decimal" autocomplete="off" aria-label="Precisión en porcentaje"><span>%</span>
+          </div>
+          <div class="goal-buttons"><button class="main">Fijar</button><button type="button" id="goal-clear">Quitar</button></div>
+          <p id="goal-note" role="status"></p>
+        </form>
+      </div>
+    </div>
+    <div class="details">
+      <div class="stack">
+        <div class="card"><h3>Por modo, nivel y tildes</h3>
+          <table><thead><tr><th>Partidas de</th><th>Tildes</th><th>Cuántas</th><th>Ppm</th><th>Mejor</th><th>Precisión</th><th>Errores</th></tr></thead><tbody id="groups"></tbody></table></div>
+        <div class="card"><h3>Frases completadas</h3><p class="note">Escritas sin fallos con «Solo frases pendientes». No siguen el filtro.</p><div class="meters" id="blocks"></div></div>
+      </div>
+      <div class="card"><h3>Teclas flojas</h3><p class="note" id="keys-note"></p><div class="meters keys" id="weak-keys"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen sub" id="readme" aria-label="Léeme" hidden>
+  <header><button class="back">Volver (Esc)</button><h2>Léeme</h2></header>
+  <div class="scroller card readme" id="readme-text" tabindex="-1"></div>
+</section>
+
+<dialog id="dialog"><p id="dialog-text"></p><form method="dialog"><button class="main" id="dialog-accept" value="yes"></button><button id="dialog-cancel" value="">Cancelar</button></form></dialog>
+
+<script src="comun.js"></script>
+<script src="mascota.js"></script>
+<script src="pista.js"></script>
+<script src="paisaje.js"></script>
+<script src="teclado.js"></script>
+<script src="historial.js"></script>
+<script src="progreso.js"></script>
+<script src="leeme.js"></script>
+<script src="juego.js"></script>
+</body>
+</html>

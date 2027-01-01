@@ -1,4 +1,4 @@
-"""Lo que se le pregunta directamente a Windows, sin pasar por Tk."""
+"""Lo que se le pregunta directamente a Windows, sin pasar por la ventana."""
 
 from __future__ import annotations
 
@@ -18,6 +18,14 @@ MB_SETFOREGROUND = 0x10000
 _instance_mutex: int | None = None
 
 
+def set_taskbar_identity() -> None:
+    """Separa el juego de Python en la barra de tareas, para que use su icono."""
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("spaizor.LaTeclaJusta")
+    except (AttributeError, OSError):
+        pass
+
+
 def caps_lock_on() -> bool:
     """Indica si Bloq Mayus esta activado."""
     try:
@@ -30,8 +38,8 @@ def instance_name(folder: Path) -> str:
     """Nombre del mutex de una carpeta del juego, se escriba como se escriba.
 
     Va por carpeta porque lo que no se puede compartir son los datos, que estan
-    en ella: dos copias en carpetas distintas no se molestan. Es un CRC y no un
-    hash de `hashlib`, que arrastraria OpenSSL al `.exe`.
+    en ella: dos copias en carpetas distintas no se molestan. Con un CRC basta
+    para distinguirlas.
     """
     path = os.path.normcase(os.path.abspath(folder))
     return f"Local\\LaTeclaJusta_{zlib.crc32(path.encode('utf-8')):08x}"
@@ -72,7 +80,7 @@ def show_open_window(title: str) -> bool:
         user32.IsIconic.argtypes = (wintypes.HWND,)
         user32.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
         user32.SetForegroundWindow.argtypes = (wintypes.HWND,)
-        window = user32.FindWindowW("TkTopLevel", title)
+        window = user32.FindWindowW(None, title)
         if not window:
             return False
         if user32.IsIconic(window):
@@ -84,7 +92,7 @@ def show_open_window(title: str) -> bool:
 
 
 def show_message(title: str, text: str) -> None:
-    """Aviso de Windows, para cuando todavia no hay ventana de Tk."""
+    """Aviso de Windows, para cuando todavia no hay ventana del juego."""
     try:
         ctypes.windll.user32.MessageBoxW(None, text, title, MB_ICONINFORMATION | MB_SETFOREGROUND)
     except (AttributeError, OSError):

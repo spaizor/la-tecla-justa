@@ -5,6 +5,14 @@ from __future__ import annotations
 from utils.paths import resource_path
 
 README_FILE = "README.md"
+# Los enlaces a otros ficheros del proyecto (la licencia, las capturas) se abren
+# en GitHub: junto al `.exe` no estan.
+REPO_FILES_URL = "https://github.com/spaizor/la-tecla-justa/blob/main/"
+
+
+def link_url(target: str) -> str:
+    """Direccion web de un enlace del README, sea completa o relativa."""
+    return target if target.startswith(("https://", "http://")) else REPO_FILES_URL + target
 
 
 def read_readme() -> str:

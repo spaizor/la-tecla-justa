@@ -1,8 +1,7 @@
 """Analisis del historial: medias, mejores marcas y evolucion del ritmo.
 
-Vive en `core/` por lo mismo que `metricas.py`: no importa Tkinter y se puede
-probar sin abrir ventana. La ventana de progresion solo pinta lo que sale de
-aqui.
+Vive en `core/` por lo mismo que `metricas.py`: no sabe nada de la ventana y se
+puede probar sin abrirla. La pantalla de progresion solo pinta lo que sale de aqui.
 
 Todo lee de los registros del JSON, que se pueden editar a mano y arrastran
 partidas viejas con campos que ya no existen, asi que las lecturas son
@@ -12,10 +11,11 @@ defensivas: un registro raro no cuenta, pero no tumba el analisis.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from core.frases import PHRASE_LEVELS, level_key
-from core.historial import history_ppm, is_complete, mode_label, record_length
+from core.frases import level_key
+from core.historial import history_ppm, is_complete, record_length
 from core.metricas import key_for
 
 # Partidas minimas para que la media movil tenga sentido. Con menos, la linea
@@ -90,22 +90,6 @@ def filter_records(
     return list(result)
 
 
-def available_modes(records: list[dict]) -> list[str]:
-    """Modos presentes en el historial, en orden alfabetico."""
-    return sorted({record_mode(item) for item in records if record_mode(item) != "-"})
-
-
-def available_levels(records: list[dict]) -> list[str]:
-    """Dificultades presentes en el historial, de la mas facil a la mas dificil.
-
-    El orden no es alfabetico: `Dificil, Facil, Normal` no dice nada. Los
-    niveles que no reconoce van detras, por si el JSON trae algo a mano.
-    """
-    order = {level: index for index, level in enumerate(PHRASE_LEVELS)}
-    levels = {record_level(item) for item in records if record_level(item) != "-"}
-    return sorted(levels, key=lambda level: (order.get(level, 99), level))
-
-
 @dataclass(frozen=True)
 class GroupStats:
     """Resumen de un conjunto de partidas."""
@@ -145,17 +129,17 @@ def summarize(records: list[dict], label: str = "Total", accents: bool | None = 
     )
 
 
-def stats_by_mode(records: list[dict]) -> list[GroupStats]:
+def stats_by_mode(records: list[dict], name: Callable[[dict], str]) -> list[GroupStats]:
     """Desglose por modo, dificultad y tildes, con la etiqueta de la tabla.
 
-    Reutiliza `mode_label` para que el desglose se lea igual que la columna
-    MODO del panel principal: `Frases (N)`. Las tildes van aparte, en `accents`:
+    `name` pone la etiqueta, y es la misma que lleva cada partida en la tabla del
+    historial. Las tildes van aparte, en `accents`:
     las teclas muertas bajan tanto el ritmo que una media de las dos variantes
     no diria nada. Primero va la variante sin tildes.
     """
     groups: dict[tuple[str, bool | None], list[dict]] = {}
     for item in records:
-        groups.setdefault((mode_label(item), record_accents(item)), []).append(item)
+        groups.setdefault((name(item), record_accents(item)), []).append(item)
     ordered = sorted(groups.items(), key=lambda pair: (pair[0][0], pair[0][1] is None, pair[0][1] is True))
     return [summarize(group, label, accents) for (label, accents), group in ordered]
 
@@ -243,7 +227,7 @@ def meets_goal(record: dict, ppm_goal: float, accuracy_goal: float) -> bool:
     """Indica si una partida llega a las dos cifras del objetivo a la vez.
 
     Mira el registro y no la `SessionResult` para que el aviso al terminar la
-    partida y el recuento de la ventana de progresion no discrepen en el
+    partida y el recuento de la progresion no discrepen en el
     limite: el registro guarda la precision redondeada a un decimal.
     """
     return history_ppm(record) >= ppm_goal and record_accuracy(record) >= accuracy_goal
@@ -263,11 +247,6 @@ class KeyStats:
         if self.presses <= 0:
             return 0.0
         return self.misses / self.presses * 100.0
-
-
-def key_label(key: str) -> str:
-    """Nombre de la tecla para mostrarla: el espacio no se ve escrito tal cual."""
-    return "espacio" if key == " " else key
 
 
 def _key_counts(raw: object) -> dict[str, int]:

@@ -1,7 +1,7 @@
 """Recuento de pulsaciones y metricas derivadas de una sesion.
 
-Aqui no hay nada de Tkinter a proposito: la mecanica del juego se puede probar
-sin abrir la ventana, que es lo que hacen los tests.
+Aqui no hay nada de la ventana a proposito: la mecanica del juego se puede probar
+sin abrirla, que es lo que hacen los tests.
 """
 
 from __future__ import annotations

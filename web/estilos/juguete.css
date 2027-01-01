@@ -1,0 +1,19 @@
+/* Teclado de juguete: amarillo, con teclas gordas que se hunden. */
+@font-face{font-family:Fredoka;font-weight:400 700;src:url(../fuentes/Fredoka.woff2) format("woff2")}
+[data-style=juguete]{
+  color-scheme:light;
+  --back:#ffd65c;--card:#fff;--edge:#e3cfa0;
+  --ink:#33195a;--soft:#5d4480;--rest:#7d6b92;
+  --main:#d8304a;--main-edge:#96152c;--main-ink:#fff;
+  --sel:#2f5fe0;--sel-edge:#1b3b9c;--sel-ink:#fff;
+  --ok:#137a4b;--ok-back:#35c27c;--bad:#d8304a;--bad-text:#a3122b;
+  --tray:#33195a;--round:1.1rem;--mascot-edge:var(--edge);
+  --font:Fredoka,"Segoe UI",sans-serif;--phrase-font:Fredoka,"Segoe UI",sans-serif;--phrase-weight:500;
+}
+/* En cada elemento y no en la raiz: asi la sombra toma el color de borde de cada uno. */
+[data-style=juguete] *{--lift:0 .38rem 0 var(--edge)}
+[data-style=juguete] .logo{font-size:3.5rem}
+[data-style=juguete] .logo span{display:grid;place-items:center;width:1.16em;height:1.2em;background:#fff;border-radius:.24em;box-shadow:0 .13em 0 var(--edge)}
+[data-style=juguete] .logo b:nth-child(2) span{background:var(--main);color:#fff;box-shadow:0 .13em 0 var(--main-edge)}
+[data-style=juguete] .logo b:nth-child(3) span{background:var(--sel);color:#fff;box-shadow:0 .13em 0 var(--sel-edge)}
+[data-style=juguete] .main{box-shadow:0 .5rem 0 var(--main-edge)}

@@ -15,7 +15,6 @@ from core.historial import (
     UnreadableHistory,
     complete_records,
     history_ppm,
-    load_history,
     read_history,
     record_from_result,
     save_history,
@@ -413,11 +412,6 @@ class FicheroDelHistorialTests(unittest.TestCase):
         self.path.write_text(json.dumps({"partidas": []}), encoding="utf-8")
         with self.assertRaises(UnreadableHistory):
             read_history(self.path)
-
-    def test_la_lectura_defensiva_sigue_sin_tumbar_el_arranque(self):
-        """`load_history` se traga el fallo: es la que usa quien no puede avisar."""
-        self.path.write_text("{esto no es json", encoding="utf-8")
-        self.assertEqual(load_history(self.path), [])
 
     def test_apartar_el_historial_conserva_lo_que_habia(self):
         """El fichero roto se renombra: no se borra ni se sobrescribe."""

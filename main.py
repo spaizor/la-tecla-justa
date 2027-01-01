@@ -1,20 +1,10 @@
 """Punto de entrada de La Tecla Justa."""
 
-import ctypes
-
-from ui.app import APP_TITLE, WINDOW_TITLE, TypingGameApp
-from ui.ventana import enable_dpi_awareness
+from app.ventana import WINDOW_TITLE, run
 from utils.logger_config import log_event, log_exception
 from utils.paths import APP_DIR
-from utils.windows import claim_instance, show_message, show_open_window
-
-
-def set_taskbar_identity() -> None:
-    """Separa el juego de Python en la barra de tareas, para que use su icono."""
-    try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("spaizor.LaTeclaJusta")
-    except (AttributeError, OSError):
-        pass
+from utils.version import APP_TITLE
+from utils.windows import claim_instance, set_taskbar_identity, show_message, show_open_window
 
 
 def main() -> None:
@@ -29,11 +19,8 @@ def main() -> None:
 
     log_event("PROGRAMA_ABIERTO")
     set_taskbar_identity()
-    # Antes de crear la ventana: despues, Windows ya ha decidido estirarla.
-    enable_dpi_awareness()
     try:
-        app = TypingGameApp()
-        app.mainloop()
+        run()
     except BaseException as exc:
         log_exception("ERROR_NO_CONTROLADO", exc)
         raise

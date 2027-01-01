@@ -10,7 +10,7 @@ las frases completadas, que son semanas de juego. Si no se puede leer se aparta
 como `.bak`, igual que el historial, en vez de escribir encima.
 
 El fichero es un diccionario para que cada ajuste toque solo su clave y deje el
-resto: `with_goal`, `with_preferences` y `with_seen` hacen eso, y quien escribe
+resto: `with_goal`, `with_style`, `with_preferences` y `with_seen` hacen eso, y quien escribe
 relee antes con `settings_to_update`.
 """
 
@@ -22,13 +22,17 @@ from pathlib import Path
 from core.ficheros import quarantine_file, read_json, write_json_atomic
 from core.frases import PHRASE_LEVELS
 
-# Lo que se puede elegir en la ventana principal. Vive aqui y no en la interfaz
+# Lo que se puede elegir en la pantalla de inicio. Vive aqui y no en la interfaz
 # porque es tambien con lo que se comprueba lo guardado.
 MODES = ("Frases", "Contrarreloj")
 PHRASE_COUNTS = ("1", "3", "5", "10")
 DURATIONS = ("30", "60", "120")
 
+# Estilos de la ventana, con su nombre. El primero es el de serie.
+STYLES = {"juguete": "Teclado de juguete", "recreativa": "Recreativa", "papel": "Cuento de papel"}
+
 PREFERENCES_KEY = "preferencias"
+STYLE_KEY = "estilo"
 GOAL_KEY = "objetivo"
 # Limites de lo que se acepta como objetivo. Por arriba, nadie teclea a 300 ppm
 # y un 0 o un negativo serian un objetivo cumplido siempre.
@@ -172,3 +176,14 @@ def with_preferences(settings: dict, preferences: Preferences) -> dict:
         "pendientes": preferences.pending,
     }
     return result
+
+
+def style_from_settings(settings: dict) -> str:
+    """Estilo guardado. El de serie si no hay o no se conoce."""
+    style = settings.get(STYLE_KEY)
+    return style if isinstance(style, str) and style in STYLES else next(iter(STYLES))
+
+
+def with_style(settings: dict, style: str) -> dict:
+    """Copia de los ajustes con el estilo puesto. Va aparte de las preferencias: se guarda al elegirlo."""
+    return {**settings, STYLE_KEY: style}

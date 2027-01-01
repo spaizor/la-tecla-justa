@@ -1,6 +1,7 @@
-"""Version de la aplicacion.
+"""Nombre y version de la aplicacion.
 
-Debe ir sincronizada con el historial de versiones del `README.md`.
+La version debe ir sincronizada con el historial de versiones del `README.md`.
 """
 
-APP_VERSION = "1.1"
+APP_TITLE = "La Tecla Justa"
+APP_VERSION = "2.0"

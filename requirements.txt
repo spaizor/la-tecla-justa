@@ -1,8 +1,16 @@
 altgraph==0.17.5
+bottle==0.13.5
+cffi==2.1.1
+clr_loader==0.3.1
 packaging==26.2
 pefile==2024.8.26
+proxy_tools==0.1.0
+pycparser==3.12
 pyinstaller==6.20.0
 pyinstaller-hooks-contrib==2026.5
 pytest==9.1.1
+pythonnet==3.2.1
+pywebview==6.2.1
 pywin32-ctypes==0.2.3
 setuptools==82.0.1
+typing_extensions==4.16.0

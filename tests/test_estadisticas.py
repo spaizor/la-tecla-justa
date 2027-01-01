@@ -1,15 +1,13 @@
-"""Pruebas del analisis del historial que alimenta la ventana de progresion."""
+"""Pruebas del analisis del historial que alimenta la progresion."""
 
 import unittest
 
+from app.informes import game_name
 from core.estadisticas import (
     accuracy_series,
-    available_levels,
-    available_modes,
     filter_records,
     goal_hits,
     has_key_data,
-    key_label,
     key_totals,
     meets_goal,
     most_missed,
@@ -81,17 +79,6 @@ class TestFiltros(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertAlmostEqual(result[0]["ppm_value"], 50.0)
 
-    def test_los_niveles_van_de_facil_a_dificil_no_alfabeticos(self):
-        records = [
-            make_record(1.0, "1%", level="Dificil"),
-            make_record(1.0, "1%", level="Normal"),
-            make_record(1.0, "1%", level="Facil"),
-        ]
-        self.assertEqual(available_levels(records), ["Facil", "Normal", "Dificil"])
-
-    def test_los_modos_salen_sin_repetir(self):
-        self.assertEqual(available_modes(self.records), ["Contrarreloj", "Frases"])
-
 
 class TestResumen(unittest.TestCase):
     def test_medias_y_mejor_marca(self):
@@ -108,10 +95,10 @@ class TestResumen(unittest.TestCase):
             make_record(60.0, "90.0%", mode="Frases", level="Facil"),
             make_record(30.0, "70.0%", mode="Frases", level="Dificil"),
         ]
-        groups = {group.label: group for group in stats_by_mode(records)}
-        self.assertEqual(sorted(groups), ["Frases (D)", "Frases (F)"])
-        self.assertEqual(groups["Frases (F)"].games, 2)
-        self.assertAlmostEqual(groups["Frases (F)"].ppm_avg, 50.0)
+        groups = {group.label: group for group in stats_by_mode(records, game_name)}
+        self.assertEqual(sorted(groups), ["Frases · Difícil", "Frases · Fácil"])
+        self.assertEqual(groups["Frases · Fácil"].games, 2)
+        self.assertAlmostEqual(groups["Frases · Fácil"].ppm_avg, 50.0)
 
     def test_las_tildes_se_filtran_y_se_desglosan_aparte(self):
         records = [
@@ -122,10 +109,10 @@ class TestResumen(unittest.TestCase):
         self.assertEqual(ppm_series(filter_records(records, accents=False)), [60.0])
         self.assertEqual(ppm_series(filter_records(records, accents=True)), [40.0])
         self.assertEqual(len(filter_records(records)), 3)
-        groups = [(group.label, group.accents, group.ppm_avg) for group in stats_by_mode(records)]
+        groups = [(group.label, group.accents, group.ppm_avg) for group in stats_by_mode(records, game_name)]
         self.assertEqual(
             groups,
-            [("Frases (N)", False, 60.0), ("Frases (N)", True, 40.0), ("Frases (N)", None, 50.0)],
+            [("Frases · Normal", False, 60.0), ("Frases · Normal", True, 40.0), ("Frases · Normal", None, 50.0)],
         )
 
 
@@ -208,10 +195,6 @@ class TestTeclas(unittest.TestCase):
     def test_en_una_partida_van_por_numero_de_fallos(self):
         records = [with_keys(make_record(40.0, "90%"), {"e": 50, "ñ": 2, "a": 30}, {"e": 3, "ñ": 2})]
         self.assertEqual([item.key for item in most_missed(key_totals(records))], ["e", "ñ"])
-
-    def test_el_espacio_tiene_nombre(self):
-        self.assertEqual(key_label(" "), "espacio")
-        self.assertEqual(key_label("ñ"), "ñ")
 
 
 class TestRecord(unittest.TestCase):

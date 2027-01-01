@@ -1,0 +1,39 @@
+/* Cuento de papel: un paisaje recortado y un camino que se recorre al escribir. */
+@font-face{font-family:Grandstander;font-weight:500 800;src:url(../fuentes/Grandstander.woff2) format("woff2")}
+@font-face{font-family:Nunito;font-weight:600 800;src:url(../fuentes/Nunito.woff2) format("woff2")}
+[data-style=papel]{
+  color-scheme:light;
+  --back:#8fd6ee;--card:#fffdf6;--edge:#cfe3e0;
+  --ink:#0f3440;--soft:#275462;--rest:#5d7a84;
+  --main:#c93c1c;--main-edge:#8d2509;--main-ink:#fff;
+  --sel:#17635f;--sel-edge:#0d4340;--sel-ink:#fff;
+  --ok:#17635f;--ok-back:#2f9a86;--bad:#c93c1c;--bad-text:#8d2509;
+  --tray:#17504f;--round:1.3rem;--mascot-edge:#f0b49f;
+  --font:Grandstander,"Segoe UI",sans-serif;--phrase-font:Nunito,"Segoe UI",sans-serif;--phrase-weight:700;
+  font-size-adjust:.52;
+}
+[data-style=papel] *{--lift:0 .12rem 0 var(--edge),0 .55rem 1.3rem #0f344033}
+[data-style=papel] .logo{font-size:5.4rem;font-weight:800;color:var(--card);text-shadow:0 .18rem 0 #0f344066,0 .5rem 1.1rem #0f344040;gap:0 .26em}
+[data-style=papel] .logo b{gap:.01em}
+/* El personaje ya esta en el camino. */
+[data-style=papel] .intro{align-self:start;padding-top:1.6rem}
+[data-style=papel] .intro p{font-weight:600}
+[data-style=papel] :is(.intro .mascot,.stage>.mascot,.keyboard){display:none}
+[data-style=papel] :is(.switches,.facts,.topbar){background:var(--card);border-radius:var(--round);box-shadow:var(--lift)}
+[data-style=papel] .switches{padding:.2rem 1.1rem}
+[data-style=papel] .facts{padding:.4rem 1.1rem}
+/* Con el fondo de la colina, para que las flores no crucen el texto. */
+[data-style=papel] .version{color:var(--card);background:var(--sel)}
+[data-style=papel] .styles{color:var(--card)}
+/* El elegido es del mismo verde que la colina de detras. */
+[data-style=papel] .styles button[aria-pressed=true]{box-shadow:0 0 0 .16rem var(--card)}
+[data-style=papel] .filters button{padding-inline:.55rem}
+[data-style=papel] .detail{color:var(--ink);background:var(--card);border-radius:var(--round);box-shadow:var(--lift);padding:.4rem 1.1rem}
+[data-style=papel] .podium p:not(.detail){font-weight:600}
+[data-style=papel] .topbar{padding:.5rem 1.2rem .5rem .5rem}
+[data-style=papel] .topbar button{box-shadow:none;background:#dceeed}
+/* Abajo queda libre el trozo del paisaje por el que va el camino. */
+[data-style=papel] #play{grid-template-rows:auto 1fr 41vh;padding-bottom:0}
+[data-style=papel] .stage{grid-template-columns:1fr;align-content:start}
+[data-style=papel] .notice{grid-column:1;font-weight:600}
+[data-style=papel] .confetti b{font-size:0;border-radius:60% .5rem}

@@ -20,13 +20,10 @@ from core.ajustes import DURATIONS, MODES, PHRASE_COUNTS
 from core.ficheros import read_json, write_json_atomic
 from core.metricas import SessionResult
 
-# El fichero guarda mucho mas de lo que cabe en la tabla: la ventana de
-# progresion necesita historia para que la linea signifique algo. Con el
+# La progresion necesita historia para que la linea signifique algo. Con el
 # recuento por tecla cada registro ronda el kilobyte, asi que 200 partidas
 # son unos 200 KB.
 HISTORY_LIMIT = 200
-# Filas que se pintan en la tabla del panel derecho.
-HISTORY_VIEW_LIMIT = 20
 
 
 class UnreadableHistory(Exception):
@@ -57,18 +54,6 @@ def read_history(path: Path) -> list[dict]:
     if not isinstance(data, list):
         raise UnreadableHistory("el fichero no contiene una lista de partidas")
     return [item for item in data if isinstance(item, dict)]
-
-
-def load_history(path: Path) -> list[dict]:
-    """Lectura defensiva: un historial ilegible devuelve la lista vacia.
-
-    Es la version que no tumba el arranque. Quien quiera enterarse de que el
-    fichero estaba roto tiene que usar `read_history`.
-    """
-    try:
-        return read_history(path)
-    except UnreadableHistory:
-        return []
 
 
 def save_history(path: Path, records: list[dict]) -> None:
@@ -160,20 +145,6 @@ def history_ppm(record: dict) -> float:
         return float(record.get("ppm_value", 0.0))
     except (TypeError, ValueError):
         return 0.0
-
-
-def mode_label(record: dict) -> str:
-    """Modo de la partida con la inicial de la dificultad: `Frases (F)`.
-
-    La dificultad no tiene columna propia en la tabla: cabe en la del modo y
-    ahorra un hueco del ancho de la palabra `Contrarreloj`. Las partidas
-    guardadas antes de que se registrara el nivel se quedan con el modo a secas.
-    """
-    mode = str(record.get("mode", "-")) or "-"
-    level = str(record.get("level", "")).strip()
-    if not level or mode == "-":
-        return mode
-    return f"{mode} ({level[0].upper()})"
 
 
 def duration_label(record: dict) -> str:
