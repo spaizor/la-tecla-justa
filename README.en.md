@@ -68,13 +68,14 @@ The games shown are sample data.
   between games.
 - **Pending sentences only** (*Solo frases pendientes*): with this option, each sentence you type
   without a single mistake is completed and stops coming out; the ones you miss or skip keep
-  coming. When you complete all three hundred of a block, the game tells you and the block starts
-  over.
+  coming. You can allow up to five mistakes per sentence and still count it (*Fallos permitidos por
+  frase*). When you complete one, a stamp says so and the counter goes up. When you complete all
+  three hundred of a block, the game tells you and the block starts over.
 - **No cheating**: you cannot paste text or select the sentence.
 - **Warnings while you play**: if Caps Lock is on, or your keystrokes are not reaching the game, it
   says so below the sentence.
-- **Remembers your choices**: mode, level, number of sentences, duration, style and both options are
-  kept from one session to the next.
+- **Remembers your choices**: mode, level, number of sentences, duration, style, both options and the
+  allowed mistakes are kept from one session to the next.
 
 ### Seeing how you are doing
 
@@ -120,7 +121,8 @@ The games shown are sample data.
 
 1. Choose the **mode**, with its number of sentences or its duration, and the **level**.
 2. Turn on **Escribir con tildes** if you want the sentences with accents, and **Solo frases
-   pendientes** if you only want the ones you have not yet typed without mistakes.
+   pendientes** if you only want the ones you have not completed yet. **Fallos permitidos por frase**
+   sets how many mistakes a sentence may have and still be completed.
 3. Choose the **style** (*Estilo*) you like best, at the bottom right.
 4. Click **Jugar** (play), or press Enter or F5. It starts after a countdown.
 5. Type the sentence. Only the right key moves forward.

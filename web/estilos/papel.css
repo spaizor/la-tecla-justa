@@ -37,3 +37,5 @@
 [data-style=papel] .stage{grid-template-columns:1fr;align-content:start}
 [data-style=papel] .notice{grid-column:1;font-weight:600}
 [data-style=papel] .confetti b{font-size:0;border-radius:60% .5rem}
+/* Un sello de tinta, torcido, y no una pegatina. */
+[data-style=papel] .stamp{rotate:-5deg;background:var(--card);color:var(--ok);border:.18rem dashed var(--ok)}

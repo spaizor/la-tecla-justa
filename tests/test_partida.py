@@ -80,6 +80,20 @@ class TestPendientes(unittest.TestCase):
         juego.next_phrase(["#", *juego.phrase])
         self.assertEqual(hechas, {"Normal|sin_tildes": frozenset({primera})})
 
+    def test_con_margen_se_apunta_hasta_ese_numero_de_fallos(self):
+        hechas = {}
+        juego = partida(done=hechas, pending=True, tolerance="1")
+        primera = juego.index
+        juego.next_phrase(["#", *juego.phrase])
+        juego.next_phrase(["#", "@", *juego.phrase])
+        self.assertEqual(hechas, {"Normal|sin_tildes": frozenset({primera})})
+        self.assertEqual(juego.marked, 1)
+
+    def test_saltarla_no_la_completa_aunque_haya_margen(self):
+        juego = partida(pending=True, tolerance="3")
+        juego.next_phrase(juego.phrase[:3])
+        self.assertEqual(juego.marked, 0)
+
     def test_sin_la_casilla_no_se_apunta_nada(self):
         hechas = {}
         juego = partida(done=hechas)

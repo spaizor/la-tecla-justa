@@ -44,6 +44,8 @@ class GameSession:
         self.pool = phrases_for(preferences.level, preferences.accents)
         self.deck = deck_key(preferences.level, phrase_variant(preferences.accents))
         self.tally = SessionTally()
+        # Frases que se han dado por completadas en esta partida.
+        self.marked = 0
         # Se ha completado el bloque entero durante la partida.
         self.block_finished = False
         self.index = -1
@@ -107,8 +109,9 @@ class GameSession:
         if position < len(self.phrase):
             return
         self.tally.completed_phrases += 1
-        if self.preferences.pending and self.tally.phrase_errors == 0:
+        if self.preferences.pending and self.tally.phrase_errors <= int(self.preferences.tolerance):
             self.done[self.deck], finished = mark_done(
                 self.done.get(self.deck, frozenset()), self.index, len(self.pool)
             )
+            self.marked += 1
             self.block_finished = self.block_finished or finished

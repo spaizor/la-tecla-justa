@@ -27,6 +27,8 @@ from core.frases import PHRASE_LEVELS
 MODES = ("Frases", "Contrarreloj")
 PHRASE_COUNTS = ("1", "3", "5", "10")
 DURATIONS = ("30", "60", "120")
+# Fallos que admite una frase para darse por completada. El primero es el de serie.
+TOLERANCES = ("0", "1", "2", "3", "4", "5")
 
 # Estilos de la ventana, con su nombre. El primero es el de serie.
 STYLES = {"juguete": "Teclado de juguete", "recreativa": "Recreativa", "papel": "Cuento de papel"}
@@ -141,6 +143,8 @@ class Preferences:
     duration: str = "60"
     accents: bool = False
     pending: bool = False
+    # Solo cuenta con `pending` marcada.
+    tolerance: str = TOLERANCES[0]
 
 
 def preferences_from_settings(settings: dict) -> Preferences:
@@ -161,6 +165,7 @@ def preferences_from_settings(settings: dict) -> Preferences:
         duration=choice("duracion", DURATIONS, default.duration),
         accents=raw.get("tildes") is True,
         pending=raw.get("pendientes") is True,
+        tolerance=choice("fallos", TOLERANCES, default.tolerance),
     )
 
 
@@ -174,6 +179,7 @@ def with_preferences(settings: dict, preferences: Preferences) -> dict:
         "duracion": int(preferences.duration),
         "tildes": preferences.accents,
         "pendientes": preferences.pending,
+        "fallos": int(preferences.tolerance),
     }
     return result
 

@@ -64,8 +64,8 @@ class SessionTally:
     keystrokes: int = 0
     errors: int = 0
     completed_phrases: int = 0
-    # Fallos de la frase en curso. Con cero al terminarla, la frase cuenta como
-    # escrita sin errores (casilla «Solo frases pendientes»).
+    # Fallos de la frase en curso. Si al terminarla no pasan de los permitidos,
+    # queda completada (casilla «Solo frases pendientes»).
     phrase_errors: int = 0
     last_wrong: str = field(default="", repr=False)
     key_presses: Counter[str] = field(default_factory=Counter, repr=False)

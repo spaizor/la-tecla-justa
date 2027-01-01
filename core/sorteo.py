@@ -13,8 +13,8 @@ numeros como mucho por bloque. Si se anaden o se quitan frases los indices se de
 pero lo peor que pasa es que alguna se repita antes de tiempo en esa vuelta.
 
 Las frases completadas son otra baraja aparte, la de la casilla «Solo frases
-pendientes»: una frase escrita sin ningun error con la casilla activada se
-apunta aqui y deja de salir mientras la casilla siga activada. Se guardan igual,
+pendientes»: una frase terminada con la casilla activada y sin pasar de los
+fallos permitidos se apunta aqui y deja de salir mientras la casilla siga activada. Se guardan igual,
 por bloque y como indices, en otra clave de `ajustes.json`. Cuando se completan
 todas las de un bloque se avisa y el bloque vuelve a empezar de cero.
 """

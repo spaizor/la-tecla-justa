@@ -23,7 +23,7 @@
 [data-style=recreativa] *{--lift:inset 0 -.4rem 0 var(--edge)}
 [data-style=recreativa] body{background:radial-gradient(#ffffff2e .12rem,transparent .15rem) 0 0/5.9rem 4.9rem,radial-gradient(#ff6b9440 .12rem,transparent .15rem) 2.5rem 2.3rem/8.1rem 6.9rem,var(--back)}
 /* Esquinas de pixel. Recortan tambien el contorno del foco, que por eso va por dentro. */
-[data-style=recreativa] :is(button:not([data-style]),.styles [data-style=recreativa],.phrase,.card,.mode,.keyboard,.missed kbd,.keys kbd,.filters .choices,.tip){--dot:.35rem;clip-path:polygon(0 var(--dot),var(--dot) var(--dot),var(--dot) 0,calc(100% - var(--dot)) 0,calc(100% - var(--dot)) var(--dot),100% var(--dot),100% calc(100% - var(--dot)),calc(100% - var(--dot)) calc(100% - var(--dot)),calc(100% - var(--dot)) 100%,var(--dot) 100%,var(--dot) calc(100% - var(--dot)),0 calc(100% - var(--dot)))}
+[data-style=recreativa] :is(button:not([data-style]),.styles [data-style=recreativa],.phrase,.card,.mode,.keyboard,.missed kbd,.keys kbd,.filters .choices,.tip,.stamp,.tally.fresh){--dot:.35rem;clip-path:polygon(0 var(--dot),var(--dot) var(--dot),var(--dot) 0,calc(100% - var(--dot)) 0,calc(100% - var(--dot)) var(--dot),100% var(--dot),100% calc(100% - var(--dot)),calc(100% - var(--dot)) calc(100% - var(--dot)),calc(100% - var(--dot)) 100%,var(--dot) 100%,var(--dot) calc(100% - var(--dot)),0 calc(100% - var(--dot)))}
 [data-style=recreativa] :is(.mode>button,.filters button,.remove){clip-path:none}
 [data-style=recreativa] button:focus-visible{outline-offset:-.5rem}
 [data-style=recreativa] :is(.mode.on){outline:0;background:#7a2c75}

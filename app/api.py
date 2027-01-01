@@ -24,6 +24,7 @@ from core.ajustes import (
     PHRASE_COUNTS,
     PREFERENCES_KEY,
     STYLES,
+    TOLERANCES,
     Goal,
     UnreadableSettings,
     goal_from_settings,
@@ -95,6 +96,7 @@ class GameApi:
                 "modes": MODES,
                 "counts": PHRASE_COUNTS,
                 "durations": DURATIONS,
+                "tolerances": TOLERANCES,
                 "levels": [{"key": level, "label": level_label(level)} for level in PHRASE_LEVELS],
                 "styles": [{"key": key, "label": label} for key, label in STYLES.items()],
                 "choice": with_preferences({}, self._preferences)[PREFERENCES_KEY],
@@ -139,8 +141,14 @@ class GameApi:
     def next_phrase(self, typed: list[str]) -> dict:
         """Cierra la frase en curso con las teclas pulsadas en ella y da la siguiente."""
         with self._lock:
+            marked = self._session.marked
             phrase = self._session.next_phrase(typed)
-            return {"phrase": phrase, "done": self._done_info() if self._preferences.pending else None}
+            return {
+                "phrase": phrase,
+                "done": self._done_info() if self._preferences.pending else None,
+                # Si la que se acaba de cerrar ha quedado completada, para avisarlo.
+                "marked": self._session.marked > marked,
+            }
 
     def finish(self, typed: list[str], seconds: float, reached_end: bool) -> dict | None:
         """Termina la partida y la guarda. `None` si no se llego a escribir nada."""
@@ -180,6 +188,7 @@ class GameApi:
                     for item in most_missed(key_totals([record]))
                 ],
                 "done": self._done_info() if session.preferences.pending else None,
+                "marked": session.marked,
                 "block": block,
                 "warning": warning,
             }

@@ -4,4 +4,4 @@ La version debe ir sincronizada con el historial de versiones del `README.md`.
 """
 
 APP_TITLE = "La Tecla Justa"
-APP_VERSION = "2.0"
+APP_VERSION = "2.1"

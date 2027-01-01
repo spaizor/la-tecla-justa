@@ -104,7 +104,7 @@ class TestObjetivoValido(unittest.TestCase):
 
 
 class TestPreferencias(unittest.TestCase):
-    ELEGIDO = Preferences("Contrarreloj", "Dificil", "10", "120", True, True)
+    ELEGIDO = Preferences("Contrarreloj", "Dificil", "10", "120", True, True, "2")
 
     def test_lo_guardado_se_vuelve_a_leer_igual(self):
         settings = json.loads(json.dumps(with_preferences({}, self.ELEGIDO)))
@@ -125,6 +125,7 @@ class TestPreferencias(unittest.TestCase):
             "duracion": [60],
             "tildes": "si",
             "pendientes": 1,
+            "fallos": 9,
         }
         for clave, malo in malos.items():
             with self.subTest(clave=clave):

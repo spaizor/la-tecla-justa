@@ -39,6 +39,18 @@ class TestApi(unittest.TestCase):
         for dato in (api.load(), api.choose(ELEGIDO), api.start(), api.next_phrase(["a"]), api.finish(["a"], 3, False)):
             json.dumps(dato)
 
+    def test_avisa_de_las_frases_completadas(self):
+        api = self.abre()
+        api.choose({**ELEGIDO, "frases": 3, "pendientes": True, "fallos": 1})
+        frase = api.start()["phrase"]
+        segunda = api.next_phrase(["#", *frase])
+        self.assertTrue(segunda["marked"])
+        tercera = api.next_phrase(["#", "@", *segunda["phrase"]])
+        self.assertFalse(tercera["marked"])
+        final = api.finish(list(tercera["phrase"]), 20.0, True)
+        self.assertEqual((final["marked"], final["done"]["count"]), (2, 2))
+        self.assertEqual(self.abre().load()["choice"]["fallos"], 1)
+
     def test_guarda_la_partida_y_la_recupera(self):
         self.juega(self.abre())
         self.assertEqual(len(json.loads(self.historial.read_text(encoding="utf-8"))), 1)

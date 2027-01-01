@@ -18,6 +18,8 @@ const FLASH_MS = 240;
 const HIT_MS = 130;
 const TICK_MS = 100;
 const STREAK_CHEER = 25;
+// Lo que se ven el sello y el «+1» al completar una frase.
+const STAMP_MS = 1300;
 // Ritmo con el que se mide el avance en contrarreloj si no hay record ni objetivo.
 const LONE_PPM = 50;
 // Lo que tarda el resultado en aceptar teclas: quien teclea deprisa sigue
@@ -60,6 +62,9 @@ function paintChoice() {
   press('levels', choice.nivel);
   $('accents').checked = choice.tildes;
   $('pending').checked = choice.pendientes;
+  press('tolerances', choice.fallos);
+  // Sin «solo pendientes» no se completa nada: el margen no pinta nada.
+  for (const button of $('tolerances').children) button.disabled = !choice.pendientes;
 }
 
 function choose(changes) {
@@ -90,7 +95,9 @@ async function startGame() {
   const current = game = {
     phrase: '', typed: [], position: 0, lastWrong: '', counting: true, waiting: true, queue: [],
     rival: null, meanLength: 0, face: 'happy', correct: 0, keystrokes: 0, streak: 0, bestStreak: 0, phrases: 0, closed: 0, startedAt: 0, done: null,
+    stampedUntil: 0,
   };
+  hideStamp();
   try {
     const info = await call('start');
     if (game !== current) return;
@@ -199,10 +206,27 @@ async function nextPhrase() {
     if (game !== current) return;
     current.done = info.done;
     setPhrase(info.phrase);
+    if (info.marked) showStamp();
     current.waiting = false;
     tick();
     for (const text of current.queue.splice(0)) typeText(text);
   } catch (error) { fail(error); }
+}
+
+// Avisa de que la frase anterior ha quedado completada sin frenar: la siguiente ya
+// esta puesta. Se esconde y se ensena para que la animacion empiece de nuevo.
+let stampTimer = 0;
+function showStamp() {
+  hideStamp();
+  void $('stamp').offsetWidth;
+  $('stamp').hidden = false;
+  game.stampedUntil = performance.now() + STAMP_MS;
+  stampTimer = setTimeout(hideStamp, STAMP_MS);
+}
+
+function hideStamp() {
+  clearTimeout(stampTimer);
+  $('stamp').hidden = true;
 }
 
 function skipPhrase() {
@@ -278,13 +302,20 @@ setInterval(tick, TICK_MS);
 let pasteUntil = 0;
 function paintNotice() {
   const focused = document.hasFocus() && document.activeElement === $('catcher');
-  let text = game.done ? `${SKIP_HINT} · Completadas ${game.done.count} de ${game.done.total}` : SKIP_HINT;
+  let parts = [SKIP_HINT];
+  if (game.done) {
+    const fresh = performance.now() < game.stampedUntil;
+    const total = `Completadas ${game.done.count} de ${game.done.total}${fresh ? ' +1' : ''}`;
+    parts = [`${SKIP_HINT} · `, make('span', { class: fresh ? 'tally fresh' : 'tally' }, total)];
+  }
   let alert = true;
-  if (!focused) text = FOCUS_NOTICE;
-  else if (capsLock) text = CAPS_NOTICE;
-  else if (performance.now() < pasteUntil) text = PASTE_NOTICE;
+  if (!focused) parts = [FOCUS_NOTICE];
+  else if (capsLock) parts = [CAPS_NOTICE];
+  else if (performance.now() < pasteUntil) parts = [PASTE_NOTICE];
   else alert = false;
-  if ($('notice').textContent !== text) $('notice').textContent = text;
+  // Solo se repinta si cambia: si no, el brillo del contador volveria a empezar.
+  const text = parts.map((part) => part.textContent ?? part).join('');
+  if ($('notice').textContent !== text) $('notice').replaceChildren(...parts);
   $('notice').classList.toggle('alert', alert);
 }
 
@@ -316,6 +347,12 @@ function goalText({ ppm, accuracy, met, lacking }) {
   return met ? `Objetivo cumplido: ${goal}.` : `Objetivo de ${goal}: falta ${lacking.join(' y ')}.`;
 }
 
+function doneText({ marked, done }) {
+  const total = `${done.count} de ${done.total}`;
+  if (!marked) return `Frases completadas: ${total}.`;
+  return `Has completado ${count(marked, 'frase', 'frases')} en esta partida. Llevas ${total}.`;
+}
+
 function setLine(id, text) {
   $(id).textContent = text;
   $(id).hidden = !text;
@@ -336,14 +373,14 @@ function showResult(result, played) {
   paintBars(result);
   setLine('result-record', recordText(result));
   setLine('result-goal', result.goal ? goalText(result.goal) : '');
-  setLine('result-done', result.done ? `Frases completadas sin fallos: ${result.done.count} de ${result.done.total}.` : '');
+  setLine('result-done', result.done ? doneText(result) : '');
   $('marks').hidden = [...$('marks').children].every((child) => child.hidden);
   paintMissed(result.missed);
   paintConfetti(result.is_record);
   countUp(result.ppm);
   if (result.warning) alertBox(result.warning);
   if (result.block) {
-    alertBox(`Has completado todas las frases de ${result.block} sin errores.\n\n`
+    alertBox(`Has completado todas las frases de ${result.block}.\n\n`
       + 'El bloque vuelve a empezar: todas sus frases cuentan otra vez como pendientes.');
   }
 }
@@ -463,6 +500,7 @@ async function boot() {
   const info = await call('load');
   makeChoices('counts', info.counts, (value) => value, (value) => choose({ modo: 'Frases', frases: Number(value) }));
   makeChoices('durations', info.durations, (value) => `${value} s`, (value) => choose({ modo: 'Contrarreloj', duracion: Number(value) }));
+  makeChoices('tolerances', info.tolerances, (value) => value, (value) => choose({ fallos: Number(value) }));
   const names = Object.fromEntries(info.levels.map(({ key, label }) => [key, label]));
   makeChoices('levels', Object.keys(names), (value) => names[value], (value) => choose({ nivel: value }));
   buildStyles(info.styles);

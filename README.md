@@ -63,13 +63,14 @@ Las partidas que se ven son datos de ejemplo.
   salido las trescientas de su nivel y variante, y entonces empieza otra vuelta. Se recuerda entre
   partidas.
 - **Solo frases pendientes**: con esta opción, cada frase que escribes sin ningún error queda
-  completada y deja de salir; las falladas o saltadas siguen saliendo. Al completar las trescientas
-  de un bloque, avisa y el bloque vuelve a empezar.
+  completada y deja de salir; las falladas o saltadas siguen saliendo. Puedes permitir hasta cinco
+  fallos por frase para darla por buena. Al completar una, lo avisa con un sello y el contador sube.
+  Al completar las trescientas de un bloque, avisa y el bloque vuelve a empezar.
 - **Sin trampas**: no se puede pegar texto ni seleccionar la frase.
 - **Avisos mientras juegas**: si *Bloq Mayús* está activado o si las teclas no están llegando al
   juego, lo dice debajo de la frase.
-- **Recuerda lo elegido**: modo, nivel, número de frases, duración, estilo y las dos opciones se
-  conservan de una apertura a otra.
+- **Recuerda lo elegido**: modo, nivel, número de frases, duración, estilo, las dos opciones y los
+  fallos permitidos se conservan de una apertura a otra.
 
 ### Ver cómo vas
 
@@ -115,7 +116,8 @@ Las partidas que se ven son datos de ejemplo.
 
 1. Elige el **modo**, con su número de frases o su duración, y el **nivel**.
 2. Marca **Escribir con tildes** si quieres las frases con acentos, y **Solo frases pendientes**
-   si solo quieres las que aún no has escrito sin errores.
+   si solo quieres las que aún no has completado. En **Fallos permitidos por frase** decides cuántos
+   errores admite una para darse por completada.
 3. Elige el **estilo** que más te guste, abajo a la derecha.
 4. Pulsa **Jugar** (o Intro, o F5). Tras una cuenta atrás, empieza.
 5. Escribe la frase. Solo la tecla correcta avanza.
@@ -230,6 +232,7 @@ la convención estándar de 5 pulsaciones por palabra.
 
 ## Historial de versiones
 
+- **2.1** (01-01-2027): con Solo frases pendientes se puede elegir cuantos fallos se permiten por frase, de 0 a 5, para darla por completada. Al completar una sale un sello sobre la siguiente y el contador sube, y el resultado dice cuantas has completado en la partida.
 - **2.0** (01-01-2027): ventana nueva, hecha de cero, con tres estilos a elegir: teclado de juguete, recreativa y cuento de papel. Teclado en pantalla con la tecla que toca, racha de aciertos y carrera contra tu record. Todo el juego se agranda o encoge con la ventana. El historial ensena todas las partidas guardadas. El ritmo y la precision van en dos graficas, con las cifras de cada partida. El README se ve con formato dentro del juego. Se conservan las partidas, los records y los ajustes de antes. Necesita Microsoft Edge WebView2, que viene con Windows 11.
 - **1.1** (26-12-2026): las partidas que llegan al objetivo salen en amarillo en la tabla del historial. Records separados por numero de frases o duracion. En el modo frases hay que escribir al menos la mitad de las elegidas para que la partida cuente. Unos ajustes estropeados se apartan y se avisa, sin perder las frases completadas. Tab salta una sola frase aunque se deje pulsado. Al acabarse las frases pendientes ya no se olvidan las demas que habian salido. Corregida una tilde en una frase. README en ingles.
 - **1.0** (13-12-2026): primera version con descarga del .exe. Con la partida en marcha se apagan los botones del historial y la etiqueta de version.

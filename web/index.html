@@ -36,6 +36,7 @@
     <div class="switches">
       <label><input type="checkbox" id="accents">Escribir con tildes</label>
       <label><input type="checkbox" id="pending">Solo frases pendientes</label>
+      <div class="tolerance"><span id="tolerance-label">Fallos permitidos por frase</span><div class="choices" id="tolerances" role="group" aria-labelledby="tolerance-label"></div></div>
     </div>
     <button class="main" id="play-button">Jugar</button>
     <p class="facts" id="facts"></p>
@@ -62,7 +63,10 @@
       <div class="lane rival" id="rival-lane"><span id="rival-name"></span><div><div class="runner" id="rival"></div></div></div>
     </div>
     <div class="mascot" id="play-mascot"></div>
-    <div class="phrase" id="phrase"></div>
+    <div class="sheet">
+      <div class="phrase" id="phrase"></div>
+      <div class="stamp" id="stamp" aria-hidden="true" hidden><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg>Completada</div>
+    </div>
     <p class="notice" id="notice" role="status"></p>
   </div>
   <div class="keyboard" id="keyboard" aria-hidden="true"></div>
@@ -141,7 +145,7 @@
       <div class="stack">
         <div class="card"><h3>Por modo, nivel y tildes</h3>
           <table><thead><tr><th>Partidas de</th><th>Tildes</th><th>Cuántas</th><th>Ppm</th><th>Mejor</th><th>Precisión</th><th>Errores</th></tr></thead><tbody id="groups"></tbody></table></div>
-        <div class="card"><h3>Frases completadas</h3><p class="note">Escritas sin fallos con «Solo frases pendientes». No siguen el filtro.</p><div class="meters" id="blocks"></div></div>
+        <div class="card"><h3>Frases completadas</h3><p class="note">Conseguidas con «Solo frases pendientes». No siguen el filtro.</p><div class="meters" id="blocks"></div></div>
       </div>
       <div class="card"><h3>Teclas flojas</h3><p class="note" id="keys-note"></p><div class="meters keys" id="weak-keys"></div></div>
     </div>
